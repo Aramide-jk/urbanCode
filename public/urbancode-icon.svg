@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" role="img" aria-label="UrbanCode">
+  <rect width="192" height="192" rx="34" fill="#10263f"/>
+  <path d="M42 47h20v71c0 20 11 30 34 30s34-10 34-30V47h20v72c0 32-19 49-54 49s-54-17-54-49V47z" fill="#fffdf9"/>
+  <path d="M130 50h20v43h-20z" fill="#7d263b"/>
+</svg>

@@ -1,0 +1,162 @@
+"use client";
+
+import { useState } from "react";
+import styled from "styled-components";
+import { PublicNav, PublicFooter } from "@/layouts";
+import { Button } from "@/components";
+
+const BookingShell = styled.div`
+  display: grid;
+  grid-template-columns: 0.8fr 1.2fr;
+  min-height: 600px;
+  background: var(--uc-paper);
+
+  @media (max-width: 860px) {
+    grid-template-columns: 1fr;
+  }
+`;
+
+const Intro = styled.div`
+  padding: 50px 44px;
+  background: var(--uc-navy);
+  color: #fff;
+
+  .eyebrow {
+    font-size: 9px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: #e4cad0;
+    margin-bottom: 12px;
+    font-weight: 700;
+  }
+
+  h1 {
+    font-size: clamp(30px, 4vw, 42px);
+    color: #fff;
+    margin-bottom: 14px;
+    line-height: 1.1;
+  }
+
+  p {
+    font-size: 12px;
+    color: #cad3dc;
+    line-height: 1.7;
+  }
+`;
+
+const MeetingCard = styled.div<{ $selected: boolean }>`
+  padding: 16px;
+  border: 2px solid ${(p) => (p.$selected ? "var(--uc-wine)" : "var(--uc-line)")};
+  background: ${(p) => (p.$selected ? "var(--uc-cream)" : "#fff")};
+  border-radius: var(--r-xs);
+  cursor: pointer;
+  transition: all 0.15s ease;
+
+  h3 {
+    font-size: 15px;
+    margin: 4px 0 2px;
+  }
+
+  p {
+    font-size: 10px;
+    color: var(--uc-grey);
+  }
+`;
+
+export default function BookingWrapper() {
+  const [selectedFormat, setSelectedFormat] = useState("call");
+  const [confirmed, setConfirmed] = useState(false);
+
+  return (
+    <div>
+      <PublicNav />
+      <BookingShell>
+        <Intro>
+          <div className="eyebrow">Consultation</div>
+          <h1>Let’s talk through your ideas.</h1>
+          <p>
+            Choose the most convenient format. Our team will review your project brief and confirm your
+            calendar appointment by phone or email.
+          </p>
+        </Intro>
+
+        <div style={{ padding: "44px" }}>
+          <div style={{ fontSize: "9px", textTransform: "uppercase", letterSpacing: "0.15em", color: "var(--uc-wine)", fontWeight: 700 }}>
+            Consultation Request
+          </div>
+          <h2 style={{ fontSize: "24px", margin: "6px 0 18px" }}>Choose a Meeting Format</h2>
+
+          {confirmed ? (
+            <div style={{ padding: "30px", background: "var(--uc-green-bg)", border: "1px solid var(--uc-green)", borderRadius: "var(--r-xs)" }}>
+              <h3 style={{ color: "var(--uc-green)", marginBottom: "8px" }}>Consultation Requested!</h3>
+              <p style={{ fontSize: "12px" }}>
+                We have received your requested date and meeting format. Our executive coordinator will send you a calendar invitation and confirmation via WhatsApp / email.
+              </p>
+            </div>
+          ) : (
+            <div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "20px" }}>
+                <MeetingCard $selected={selectedFormat === "call"} onClick={() => setSelectedFormat("call")}>
+                  <span style={{ fontSize: "9px", textTransform: "uppercase", color: "var(--uc-wine)", fontWeight: 700 }}>Virtual</span>
+                  <h3>Discovery Call</h3>
+                  <p>20 minutes · Google Meet / Zoom</p>
+                </MeetingCard>
+
+                <MeetingCard $selected={selectedFormat === "office"} onClick={() => setSelectedFormat("office")}>
+                  <span style={{ fontSize: "9px", textTransform: "uppercase", color: "var(--uc-navy)", fontWeight: 700 }}>In-Person</span>
+                  <h3>Project Consultation</h3>
+                  <p>45 minutes · Zaria Studio Office</p>
+                </MeetingCard>
+
+                <MeetingCard $selected={selectedFormat === "site"} onClick={() => setSelectedFormat("site")}>
+                  <span style={{ fontSize: "9px", textTransform: "uppercase", color: "var(--uc-green)", fontWeight: 700 }}>On-Site</span>
+                  <h3>Site Inspection</h3>
+                  <p>Kaduna, Abuja, Kano, Zaria</p>
+                </MeetingCard>
+
+                <MeetingCard $selected={selectedFormat === "corporate"} onClick={() => setSelectedFormat("corporate")}>
+                  <span style={{ fontSize: "9px", textTransform: "uppercase", color: "var(--uc-blue-badge)", fontWeight: 700 }}>Institutional</span>
+                  <h3>Corporate Briefing</h3>
+                  <p>Tailored session for organizations</p>
+                </MeetingCard>
+              </div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14px" }}>
+                <div>
+                  <label style={{ fontSize: "9px", textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--uc-navy)", fontWeight: 700, display: "block", marginBottom: "4px" }}>Full Name</label>
+                  <input placeholder="Your Name" style={{ width: "100%", padding: "10px", border: "1px solid var(--uc-line)", borderRadius: "4px", fontSize: "12px" }} />
+                </div>
+                <div>
+                  <label style={{ fontSize: "9px", textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--uc-navy)", fontWeight: 700, display: "block", marginBottom: "4px" }}>Phone Number</label>
+                  <input placeholder="0800 000 0000" style={{ width: "100%", padding: "10px", border: "1px solid var(--uc-line)", borderRadius: "4px", fontSize: "12px" }} />
+                </div>
+                <div>
+                  <label style={{ fontSize: "9px", textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--uc-navy)", fontWeight: 700, display: "block", marginBottom: "4px" }}>Preferred Date</label>
+                  <input type="date" defaultValue="2026-11-25" style={{ width: "100%", padding: "10px", border: "1px solid var(--uc-line)", borderRadius: "4px", fontSize: "12px" }} />
+                </div>
+                <div>
+                  <label style={{ fontSize: "9px", textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--uc-navy)", fontWeight: 700, display: "block", marginBottom: "4px" }}>Time Slot</label>
+                  <select style={{ width: "100%", padding: "10px", border: "1px solid var(--uc-line)", borderRadius: "4px", fontSize: "12px" }}>
+                    <option>Morning (10:00 AM – 11:30 AM)</option>
+                    <option>Afternoon (2:00 PM – 3:30 PM)</option>
+                  </select>
+                </div>
+                <div style={{ gridColumn: "1 / -1" }}>
+                  <label style={{ fontSize: "9px", textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--uc-navy)", fontWeight: 700, display: "block", marginBottom: "4px" }}>What would you like to discuss?</label>
+                  <textarea placeholder="Briefly outline your site location or architectural requirements..." style={{ width: "100%", padding: "10px", border: "1px solid var(--uc-line)", borderRadius: "4px", fontSize: "12px", minHeight: "70px" }} />
+                </div>
+              </div>
+
+              <div style={{ marginTop: "20px" }}>
+                <Button variant="primary" size="md" onClick={() => setConfirmed(true)}>
+                  Request Consultation Appointment
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      </BookingShell>
+      <PublicFooter />
+    </div>
+  );
+}
