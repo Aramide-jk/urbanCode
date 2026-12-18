@@ -33,6 +33,7 @@ const ShellRoot = styled.div<{ $executive: boolean; $site: boolean }>`
   display: grid;
   grid-template-columns: ${(p) => p.$executive || p.$site ? "260px 1fr" : "240px 1fr"};
   min-height: 100vh;
+  min-height: 100dvh;
   background: ${(p) => p.$executive || p.$site ? "#F7F4F0" : "#f4f6f8"};
 
   @media (max-width: 900px) {
@@ -48,8 +49,11 @@ const Sidebar = styled.aside<{ $executive: boolean; $site: boolean; $prominent: 
   flex-direction: column;
   justify-content: space-between;
   border-right: 1px solid rgba(255, 255, 255, 0.08);
+  min-height: 100vh;
+  min-height: 100dvh;
+  align-self: stretch;
 
-  ${(p) => p.$prominent && `position: sticky; top: 0; height: 100vh;`}
+  ${(p) => p.$prominent && `position: sticky; top: 0; height: 100vh; height: 100dvh; overflow-y: auto;`}
 
   @media (max-width: 900px) {
     display: flex;
