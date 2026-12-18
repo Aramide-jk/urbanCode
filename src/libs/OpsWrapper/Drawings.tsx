@@ -11,6 +11,11 @@ const opsNavLinks = [
   { label: "QS Valuations & BOQ", href: "/ops/qs-valuations", icon: "📊" },
 ];
 
+const TableScroll = styled.div`
+  width:100%;overflow-x:auto;overscroll-behavior-x:contain;
+  table{min-width:700px}
+`;
+
 export default function DrawingsRegister() {
   return (
     <WorkspaceShell
@@ -28,7 +33,7 @@ export default function DrawingsRegister() {
       }
     >
       <Card>
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "11px" }}>
+        <TableScroll><table style={{ width: "100%", borderCollapse: "collapse", fontSize: "11px" }}>
           <thead>
             <tr style={{ background: "#fafafa" }}>
               <th style={{ padding: "10px", textAlign: "left", fontSize: "9px", textTransform: "uppercase", color: "var(--uc-grey)" }}>Sheet Number</th>
@@ -65,7 +70,7 @@ export default function DrawingsRegister() {
               <td><Button variant="outline" size="sm">View PDF</Button></td>
             </tr>
           </tbody>
-        </table>
+        </table></TableScroll>
       </Card>
     </WorkspaceShell>
   );

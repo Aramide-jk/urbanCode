@@ -4,6 +4,7 @@ import { useState } from "react";
 import styled from "styled-components";
 import { PublicNav, PublicFooter } from "@/layouts";
 import { Button } from "@/components";
+import { openWhatsApp } from "@/lib/whatsapp";
 
 const FormShell = styled.div`
   display: grid;
@@ -105,11 +106,22 @@ const FormGrid = styled.div`
 `;
 
 export default function QuoteWrapper() {
-  const [submitted, setSubmitted] = useState(false);
+  const [prepared, setPrepared] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setSubmitted(true);
+    const details = new FormData(e.currentTarget);
+    openWhatsApp([
+      "Hello UrbanCode, I would like to request a project quotation.",
+      `Name: ${details.get("name")}`,
+      `Phone / WhatsApp: ${details.get("phone")}`,
+      `Email: ${details.get("email")}`,
+      `Project location: ${details.get("location")}`,
+      `Project type: ${details.get("type")}`,
+      `Service required: ${details.get("scope")}`,
+      `Project description: ${details.get("description") || "Not provided"}`,
+    ].join("\n"));
+    setPrepared(true);
   };
 
   return (
@@ -121,7 +133,7 @@ export default function QuoteWrapper() {
           <h1>Request a comprehensive quotation.</h1>
           <p>
             Share what you know about your site, spatial needs, and budget. Our directors will review the
-            information and contact you within 24 hours to schedule an initial review.
+            information in WhatsApp. Press Send there to deliver your request to our team.
           </p>
 
           <div className="meta">
@@ -133,39 +145,32 @@ export default function QuoteWrapper() {
 
         <FormPanel>
           <div style={{ fontSize: "9px", textTransform: "uppercase", letterSpacing: "0.15em", color: "var(--uc-wine)", fontWeight: 700 }}>
-            Project Enquiry · Step 1 of 2
+            Project Enquiry
           </div>
           <h2 style={{ fontSize: "24px", margin: "6px 0 16px" }}>Tell us about your project</h2>
 
-          {submitted ? (
-            <div style={{ padding: "30px", background: "var(--uc-green-bg)", border: "1px solid var(--uc-green)", borderRadius: "var(--r-xs)" }}>
-              <h3 style={{ color: "var(--uc-green)", marginBottom: "8px" }}>Enquiry Received Successfully!</h3>
-              <p style={{ fontSize: "12px", color: "var(--uc-ink)" }}>
-                Thank you. We have recorded your project details. One of our principal architects will reach out to your phone or WhatsApp shortly.
-              </p>
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit}>
+          {prepared && <p role="status" style={{ padding: "12px", background: "var(--uc-green-bg)", borderRadius: "var(--r-xs)", fontSize: "12px" }}>Your quotation request is ready in WhatsApp. Press Send there to deliver it. You can return here to edit and try again.</p>}
+          <form onSubmit={handleSubmit}>
               <FormGrid>
                 <div className="field">
-                  <label>Full Name</label>
-                  <input required placeholder="Your full name" />
+                  <label htmlFor="quote-name">Full Name</label>
+                  <input id="quote-name" name="name" required autoComplete="name" placeholder="Your full name" />
                 </div>
                 <div className="field">
-                  <label>Phone Number (WhatsApp)</label>
-                  <input required placeholder="0803 000 0000" />
+                  <label htmlFor="quote-phone">Phone Number (WhatsApp)</label>
+                  <input id="quote-phone" name="phone" type="tel" required autoComplete="tel" placeholder="0803 000 0000" />
                 </div>
                 <div className="field">
-                  <label>Email Address</label>
-                  <input required type="email" placeholder="name@email.com" />
+                  <label htmlFor="quote-email">Email Address</label>
+                  <input id="quote-email" name="email" required type="email" autoComplete="email" placeholder="name@email.com" />
                 </div>
                 <div className="field">
-                  <label>Project Location (City, State)</label>
-                  <input required placeholder="e.g. Kaduna, Abuja, Zaria, Kano" />
+                  <label htmlFor="quote-location">Project Location (City, State)</label>
+                  <input id="quote-location" name="location" required placeholder="e.g. Kaduna, Abuja, Zaria, Kano" />
                 </div>
                 <div className="field">
-                  <label>Project Typology</label>
-                  <select>
+                  <label htmlFor="quote-type">Project Typology</label>
+                  <select id="quote-type" name="type">
                     <option>Private Residential Residence</option>
                     <option>Commercial / Office Complex</option>
                     <option>Healthcare / Institutional</option>
@@ -174,8 +179,8 @@ export default function QuoteWrapper() {
                   </select>
                 </div>
                 <div className="field">
-                  <label>Scope of Service Required</label>
-                  <select>
+                  <label htmlFor="quote-scope">Scope of Service Required</label>
+                  <select id="quote-scope" name="scope">
                     <option>Turnkey: Architecture + Construction</option>
                     <option>Architectural Design & Approvals</option>
                     <option>Construction Delivery Only</option>
@@ -183,38 +188,20 @@ export default function QuoteWrapper() {
                   </select>
                 </div>
                 <div className="field full">
-                  <label>Project Description / Goals</label>
-                  <textarea placeholder="Describe the site, desired number of bedrooms/spaces, special finishes, or design inspiration..." />
+                  <label htmlFor="quote-description">Project Description / Goals</label>
+                  <textarea id="quote-description" name="description" placeholder="Describe the site, desired number of bedrooms/spaces, special finishes, or design inspiration..." />
                 </div>
                 <div className="field full">
-                  <label>Supporting Documents (Land Survey, Sketches, Brief)</label>
-                  <div
-                    style={{
-                      border: "1px dashed var(--uc-line)",
-                      padding: "20px",
-                      textAlign: "center",
-                      fontSize: "11px",
-                      color: "var(--uc-grey)",
-                      background: "#fafafa",
-                      borderRadius: "var(--r-xs)",
-                      cursor: "pointer",
-                    }}
-                  >
-                    📁 Drop land survey, deed, or architectural brief here (PDF, DWG, PNG)
-                  </div>
+                  <p style={{ fontSize: "11px", color: "var(--uc-grey)" }}>Have a survey, sketch, or brief? Attach it in WhatsApp after sending your message.</p>
                 </div>
               </FormGrid>
 
               <div style={{ marginTop: "24px", display: "flex", gap: "12px" }}>
                 <Button variant="primary" size="md" type="submit">
-                  Submit Project Enquiry
-                </Button>
-                <Button variant="outline" size="md" type="button" onClick={() => alert("Draft saved locally.")}>
-                  Save and finish later
+                  Continue to WhatsApp
                 </Button>
               </div>
-            </form>
-          )}
+          </form>
         </FormPanel>
       </FormShell>
       <PublicFooter />

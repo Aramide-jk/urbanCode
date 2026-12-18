@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { PublicNav, PublicFooter } from "@/layouts";
 import { Pill } from "@/components";
-import { FilterBar, ProjectsGrid } from "./styled";
+import { FilterBar, PortfolioHero, PortfolioSection, ProjectsGrid } from "./styled";
 import { MOCK_PROJECTS } from "@/constants/mockData";
 
 export default function PortfolioWrapper() {
@@ -18,24 +18,19 @@ export default function PortfolioWrapper() {
   return (
     <div>
       <PublicNav />
-      <div style={{ padding: "50px 48px", background: "var(--uc-navy)", color: "#fff" }}>
-        <div style={{ fontSize: "9px", textTransform: "uppercase", letterSpacing: "0.22em", color: "#e4cad0", fontWeight: 700, marginBottom: "10px" }}>
-          Our Work
-        </div>
-        <h1 style={{ color: "#fff", fontSize: "40px", marginBottom: "10px" }}>
-          Selected projects across Nigeria.
-        </h1>
-        <p style={{ color: "#cbd4dc", fontSize: "13px", maxWidth: "600px" }}>
-          A curated portfolio of completed, ongoing, and concept architecture.
-        </p>
-      </div>
+      <PortfolioHero>
+        <div className="eyebrow">Our Work</div>
+        <h1>Selected projects across Nigeria.</h1>
+        <p>A curated portfolio of completed, ongoing, and concept architecture.</p>
+      </PortfolioHero>
 
-      <div style={{ padding: "50px 48px", background: "var(--uc-cream)" }}>
-        <FilterBar>
+      <PortfolioSection>
+        <FilterBar aria-label="Filter projects by type">
           {["All", "Residential", "Commercial", "Healthcare", "Renovation"].map((cat) => (
             <button
               key={cat}
               className={filter === cat ? "active" : ""}
+              aria-pressed={filter === cat}
               onClick={() => setFilter(cat)}
             >
               {cat}
@@ -58,11 +53,12 @@ export default function PortfolioWrapper() {
                 <small>
                   {p.category} · {p.location}
                 </small>
+                <span className="view-project">View project →</span>
               </div>
             </Link>
           ))}
         </ProjectsGrid>
-      </div>
+      </PortfolioSection>
       <PublicFooter />
     </div>
   );

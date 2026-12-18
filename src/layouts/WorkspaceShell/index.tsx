@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import styled from "styled-components";
-import { Fragment, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { Logo, Avatar, Pill } from "@/components";
-import { LuBuilding2, LuCalculator, LuChevronDown, LuClipboardList, LuGlobe, LuHardHat, LuLayoutDashboard, LuMenu, LuPackage, LuRuler, LuShieldCheck, LuUsers } from "react-icons/lu";
+import { LuBuilding2, LuCalculator, LuChevronDown, LuClipboardList, LuGlobe, LuHardHat, LuLayoutDashboard, LuMenu, LuPackage, LuRuler, LuShieldCheck, LuUsers, LuX } from "react-icons/lu";
 import { useApp } from "@/hooks/Context/AppContext";
 
 interface ISidebarLink {
@@ -52,8 +52,17 @@ const Sidebar = styled.aside<{ $executive: boolean; $site: boolean; $prominent: 
   ${(p) => p.$prominent && `position: sticky; top: 0; height: 100vh;`}
 
   @media (max-width: 900px) {
-    display: ${(p) => p.$prominent ? "flex" : "none"};
-    ${(p) => p.$prominent && `position:fixed; z-index:21; inset:0 auto 0 0; width:min(260px,86vw); height:100dvh; transform:translateX(${p.$mobileOpen ? "0" : "-105%"}); transition:transform .22s ease; box-shadow:${p.$mobileOpen ? "16px 0 44px rgba(8,20,32,.28)" : "none"};`}
+    display: flex;
+    position: fixed;
+    z-index: 21;
+    inset: 0 auto 0 0;
+    width: min(280px, 86vw);
+    height: 100dvh;
+    overflow-y: auto;
+    visibility: ${(p) => p.$mobileOpen ? "visible" : "hidden"};
+    transform: translateX(${(p) => p.$mobileOpen ? "0" : "-105%"});
+    transition: transform .22s ease, visibility .22s ease;
+    box-shadow: ${(p) => p.$mobileOpen ? "16px 0 44px rgba(8,20,32,.28)" : "none"};
   }
 `;
 
@@ -160,9 +169,31 @@ const MobileBackdrop = styled.button`
 `;
 
 const MobileMenuButton = styled.button`
-  display:none;
-  @media(max-width:900px){display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;margin:0 0 14px;padding:0;border:1px solid var(--uc-line);border-radius:7px;background:var(--uc-paper);color:var(--uc-navy);cursor:pointer}
+  display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:1px solid var(--uc-line);border-radius:7px;background:var(--uc-paper);color:var(--uc-navy);cursor:pointer;
+  &:focus-visible{outline:2px solid var(--uc-wine);outline-offset:2px}
   svg{width:20px;height:20px}
+`;
+
+const SidebarCloseButton = styled.button`
+  display:none;
+  @media(max-width:900px){
+    display:inline-flex;align-items:center;justify-content:center;align-self:flex-end;
+    width:36px;height:36px;margin:0 0 10px auto;border:1px solid rgba(255,255,255,.35);
+    border-radius:6px;background:transparent;color:#fff;cursor:pointer;
+  }
+  &:focus-visible{outline:2px solid #fff;outline-offset:2px}
+  svg{width:20px;height:20px}
+`;
+
+const MobileTopBar = styled.div`
+  display:none;
+  @media(max-width:900px){
+    display:flex;align-items:center;gap:13px;position:sticky;top:0;z-index:19;
+    min-height:66px;margin:-20px -16px 20px;padding:10px 16px;
+    background:var(--uc-paper);border-bottom:1px solid var(--uc-line);
+    .brand{font-size:14px;font-weight:800;letter-spacing:.16em;color:var(--uc-navy)}
+    .role{margin-left:auto;font-size:10px;font-weight:700;color:var(--uc-grey);text-align:right}
+  }
 `;
 
 const MainContent = styled.main`
@@ -171,7 +202,7 @@ const MainContent = styled.main`
   max-width: 100%;
   overflow-y: auto;
 
-  @media (max-width: 768px) {
+  @media (max-width: 900px) {
     padding: 20px 16px;
   }
 `;
@@ -195,39 +226,6 @@ const HeaderBar = styled.div<{ $prominent: boolean }>`
   }
 `;
 
-const QuickSwitcher = styled.div`
-  background: var(--uc-paper);
-  border: 1px solid var(--uc-line);
-  padding: 8px 12px;
-  border-radius: var(--r-xs);
-  margin-bottom: 20px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 11px;
-  &[data-hidden="true"] { display:none; }
-
-  .links {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-
-    a {
-      padding: 4px 8px;
-      border-radius: 4px;
-      background: #eeebe3;
-      color: var(--uc-navy);
-      font-weight: 600;
-      font-size: 10px;
-
-      &:hover {
-        background: var(--uc-wine);
-        color: #fff;
-      }
-    }
-  }
-`;
-
 export default function WorkspaceShell({
   roleTitle,
   userName,
@@ -242,11 +240,24 @@ export default function WorkspaceShell({
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const mobileMenuRef = useRef<HTMLButtonElement>(null);
   const { approvals } = useApp();
   const pendingCount = approvals.filter((item) => item.status === "pending").length;
-  const executive = roleTitle === "Executive CEO";
+  const executive = ["executive ceo", "super admin"].includes(roleTitle.toLowerCase());
   const siteWorkspace = roleTitle.toLowerCase().includes("site") && !executive;
   const prominent = executive || siteWorkspace;
+  useEffect(() => { setMobileOpen(false); }, [pathname]);
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMobileOpen(false);
+        mobileMenuRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", handleEscape);
+    return () => window.removeEventListener("keydown", handleEscape);
+  }, [mobileOpen]);
   const iconFor = (href: string) => {
     if (href === "/admin/overview") return <LuLayoutDashboard />;
     if (href === "/admin/projects") return <LuBuilding2 />;
@@ -262,9 +273,10 @@ export default function WorkspaceShell({
 
   return (
     <ShellRoot $executive={executive} $site={siteWorkspace}>
-      {prominent && mobileOpen && <MobileBackdrop type="button" aria-label="Close navigation" onClick={() => setMobileOpen(false)} />}
-      <Sidebar $executive={executive} $site={siteWorkspace} $prominent={prominent} $mobileOpen={mobileOpen}>
+      {mobileOpen && <MobileBackdrop type="button" aria-label="Close navigation" onClick={() => setMobileOpen(false)} />}
+      <Sidebar id="workspace-navigation" aria-label="Workspace navigation" $executive={executive} $site={siteWorkspace} $prominent={prominent} $mobileOpen={mobileOpen}>
         <div>
+          <SidebarCloseButton type="button" aria-label="Close navigation" onClick={() => { setMobileOpen(false); mobileMenuRef.current?.focus(); }}><LuX aria-hidden="true" /></SidebarCloseButton>
           <Logo light href="/" />
           {prominent ? <SidebarRule /> : <UserCard>
             <span className="role">{roleTitle}</span>
@@ -321,23 +333,10 @@ export default function WorkspaceShell({
       </Sidebar>
 
       <MainContent>
-        {prominent && <MobileMenuButton type="button" aria-label="Open navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)}><LuMenu /></MobileMenuButton>}
-        {/* DEMO FAST ROLE SWITCHER BANNER */}
-        <QuickSwitcher data-hidden={prominent}>
-          <span>
-            <strong>Workspace Preview:</strong> Switch between prototype views:
-          </span>
-          <div className="links">
-            <Link href="/client/dashboard">Client Portal</Link>
-            <Link href="/admin/overview">CEO Overview</Link>
-            <Link href="/admin/portfolio-cms">Public CMS</Link>
-            <Link href="/admin/client-approval-gate">Approval Gate</Link>
-            <Link href="/admin/team-permissions">Team Matrix</Link>
-            <Link href="/ops/inventory">Storekeeper</Link>
-            <Link href="/ops/site-diary">Site Engineer</Link>
-          </div>
-        </QuickSwitcher>
-
+        <MobileTopBar>
+          <MobileMenuButton ref={mobileMenuRef} type="button" aria-label={mobileOpen ? "Close navigation" : "Open navigation"} aria-controls="workspace-navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen((open) => !open)}>{mobileOpen ? <LuX aria-hidden="true" /> : <LuMenu aria-hidden="true" />}</MobileMenuButton>
+          <span className="brand">URBAN·CODE</span><span className="role">{roleTitle}</span>
+        </MobileTopBar>
         <HeaderBar $prominent={prominent}>
           <div>
             {badgeLabel && <Pill tone="wine">{badgeLabel}</Pill>}

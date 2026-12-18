@@ -19,7 +19,7 @@ const Layout=styled.div`
   .composer{padding:12px 15px;border-top:1px solid #e6e1d9}.composer textarea{min-height:70px;max-height:160px;resize:vertical}.actions{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:8px}.actions small{color:#74808a;font-size:10px}
   button{border:1px solid #7d263b;border-radius:5px;background:#7d263b;color:#fff;padding:9px 15px;font-size:11px;font-weight:750;cursor:pointer}button:disabled{opacity:.55;cursor:not-allowed}.refresh{background:#fff;color:#7d263b}
   .notice{color:#922b40;background:#f9ecef;padding:10px 12px;border-radius:6px;font-size:12px}.empty{padding:18px;color:#74808a;font-size:12px}
-  @media(max-width:600px){height:calc(100dvh - 185px);min-height:390px;.bubble{max-width:92%}}
+  @media(max-width:600px){height:calc(100dvh - 230px);min-height:390px;.bubble{max-width:92%}.actions{align-items:stretch;flex-direction:column}.actions>div{justify-content:flex-end}.actions button{min-height:44px}}
 `;
 
 export default function ChatConnected({internal=false}:{internal?:boolean}){

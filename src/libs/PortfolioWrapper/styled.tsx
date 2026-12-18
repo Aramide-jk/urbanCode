@@ -2,6 +2,28 @@
 
 import styled from "styled-components";
 
+export const PortfolioHero = styled.section`
+  padding: 50px 48px;
+  background: var(--uc-navy);
+  color: #fff;
+
+  .eyebrow { font-size: 9px; text-transform: uppercase; letter-spacing: .22em; color: #e4cad0; font-weight: 700; margin-bottom: 10px; }
+  h1 { color: #fff; font-size: clamp(32px, 4vw, 48px); line-height: 1.14; max-width: 760px; margin-bottom: 12px; }
+  p { color: #cbd4dc; font-size: 13px; line-height: 1.7; max-width: 600px; }
+
+  @media (max-width: 600px) {
+    padding: 34px 20px 36px;
+    h1 { font-size: clamp(30px, 8vw, 36px); max-width: 18ch; }
+  }
+`;
+
+export const PortfolioSection = styled.section`
+  padding: 50px 48px;
+  background: var(--uc-cream);
+
+  @media (max-width: 600px) { padding: 26px 20px 42px; }
+`;
+
 export const FilterBar = styled.div`
   display: flex;
   gap: 12px;
@@ -9,6 +31,19 @@ export const FilterBar = styled.div`
   padding-bottom: 14px;
   margin-bottom: 24px;
   flex-wrap: wrap;
+
+  @media (max-width: 600px) {
+    flex-wrap: nowrap;
+    gap: 6px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    &::-webkit-scrollbar { display: none; }
+    margin-right: -20px;
+    padding-right: 20px;
+    padding-bottom: 10px;
+    margin-bottom: 18px;
+  }
 
   button {
     background: transparent;
@@ -22,6 +57,13 @@ export const FilterBar = styled.div`
     border-radius: var(--r-xs);
     font-weight: 500;
     transition: all 0.15s ease;
+
+    @media (max-width: 600px) {
+      flex: 0 0 auto;
+      min-height: 44px;
+      padding: 0 12px;
+      font-size: 11px;
+    }
 
     &:hover {
       color: var(--uc-navy);
@@ -53,6 +95,8 @@ export const ProjectsGrid = styled.div`
       box-shadow: var(--shadow-md);
     }
 
+    &:focus-visible { outline: 2px solid var(--uc-wine); outline-offset: 3px; }
+
     .media {
       height: 200px;
       background-size: cover;
@@ -76,6 +120,8 @@ export const ProjectsGrid = styled.div`
         color: var(--uc-grey);
         display: block;
       }
+
+      .view-project { display: block; margin-top: 13px; color: var(--uc-wine); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
     }
   }
 
@@ -85,6 +131,9 @@ export const ProjectsGrid = styled.div`
 
   @media (max-width: 540px) {
     grid-template-columns: 1fr;
+    gap: 16px;
+    .project-card .media { height: auto; aspect-ratio: 16 / 10; }
+    .project-card .body { padding: 14px 16px 16px; }
   }
 `;
 

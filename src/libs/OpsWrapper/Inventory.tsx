@@ -65,6 +65,16 @@ const StockCardGrid = styled.div`
   }
 `;
 
+const MovementFields = styled.div`
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:16px;
+  @media(max-width:600px){grid-template-columns:1fr}
+`;
+
+const TableScroll = styled.div`
+  width:100%;overflow-x:auto;overscroll-behavior-x:contain;
+  table{min-width:730px}
+`;
+
 export default function StorekeeperInventory() {
   const [stock, setStock] = useState<Array<{id:string;name:string;unit:string;quantityOnHand:number;lowStockThreshold:number;location:string;lastUpdated:string;isLowStock:boolean}>>([]);
   const [movements, setMovements] = useState<IMaterialMovement[]>([]);
@@ -220,7 +230,7 @@ export default function StorekeeperInventory() {
           <Pill tone="blue">Auto-Calculates Live Balance</Pill>
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14px", marginTop: "16px" }}>
+        <MovementFields>
           <div>
             <label style={{ fontSize: "9px", textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--uc-navy)", fontWeight: 700, display: "block", marginBottom: "4px" }}>
               Movement Type
@@ -296,7 +306,7 @@ export default function StorekeeperInventory() {
               📷 Waybill photo upload will be available when inventory document storage is connected.
             </div>
           </div>
-        </div>
+        </MovementFields>
 
         <div style={{ marginTop: "16px" }}>
           <Button variant="primary" size="sm" onClick={handleRecordMovement} disabled={isSaving || isLoading || !projectId || !materialId}>
@@ -312,7 +322,7 @@ export default function StorekeeperInventory() {
           <span style={{ fontSize: "10px", color: "var(--uc-grey)" }}>Live entries synced with CEO oversight</span>
         </div>
 
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "11px" }}>
+        <TableScroll><table style={{ width: "100%", borderCollapse: "collapse", fontSize: "11px" }}>
           <thead>
             <tr style={{ background: "#fafafa" }}>
               <th style={{ padding: "10px", textAlign: "left", fontSize: "9px", textTransform: "uppercase", color: "var(--uc-grey)" }}>Date</th>
@@ -348,7 +358,7 @@ export default function StorekeeperInventory() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></TableScroll>
       </Card>
       {projectId && <StoreOperations projectId={projectId} canCreateStore={canCreateStore} />}
     </WorkspaceShell>

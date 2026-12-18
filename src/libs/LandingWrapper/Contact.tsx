@@ -1,8 +1,10 @@
 "use client";
 
+import type { FormEvent } from "react";
 import styled from "styled-components";
 import { PublicNav, PublicFooter } from "@/layouts";
 import { Button } from "@/components";
+import { openWhatsApp } from "@/lib/whatsapp";
 
 const ContactSplit = styled.div`
   display: grid;
@@ -47,6 +49,18 @@ const ContactInfoCard = styled.div`
 `;
 
 export default function ContactWrapper() {
+  const submitEnquiry = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const details = new FormData(event.currentTarget);
+    openWhatsApp([
+      "Hello UrbanCode, I would like to make an enquiry.",
+      `Name: ${details.get("name")}`,
+      `Phone / WhatsApp: ${details.get("phone")}`,
+      `Email: ${details.get("email")}`,
+      `Message / site location: ${details.get("message")}`,
+    ].join("\n"));
+  };
+
   return (
     <div>
       <PublicNav />
@@ -78,7 +92,7 @@ export default function ContactWrapper() {
             <Button
               variant="primary"
               size="md"
-              onClick={() => alert("Connecting to UrbanCode WhatsApp support (+234 803 422 3610)...")}
+              onClick={() => openWhatsApp("Hello UrbanCode, I would like to discuss a project.")}
             >
               💬 Chat Directly on WhatsApp
             </Button>
@@ -88,29 +102,29 @@ export default function ContactWrapper() {
         <div style={{ background: "var(--uc-cream)", padding: "36px", borderRadius: "var(--r-sm)", border: "1px solid var(--uc-line)" }}>
           <h3 style={{ fontSize: "22px", marginBottom: "12px" }}>Direct Studio Enquiry</h3>
           <p style={{ fontSize: "12px", color: "var(--uc-grey)", marginBottom: "20px" }}>
-            Leave a message and one of our project directors will follow up with you within one business day.
+            Complete the form to prepare your message in WhatsApp. Press Send there to deliver it to our studio.
           </p>
-          <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+          <form onSubmit={submitEnquiry} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
             <div>
-              <label style={{ fontSize: "9px", textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--uc-navy)", fontWeight: 700, display: "block", marginBottom: "4px" }}>Your Name</label>
-              <input placeholder="Full Name" style={{ width: "100%", padding: "10px 12px", border: "1px solid var(--uc-line)", borderRadius: "4px", fontSize: "12px" }} />
+              <label htmlFor="contact-name" style={{ fontSize: "9px", textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--uc-navy)", fontWeight: 700, display: "block", marginBottom: "4px" }}>Your Name</label>
+              <input id="contact-name" name="name" required autoComplete="name" placeholder="Full Name" style={{ width: "100%", padding: "10px 12px", border: "1px solid var(--uc-line)", borderRadius: "4px", fontSize: "12px" }} />
             </div>
             <div>
-              <label style={{ fontSize: "9px", textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--uc-navy)", fontWeight: 700, display: "block", marginBottom: "4px" }}>Phone / WhatsApp Number</label>
-              <input placeholder="0800 000 0000" style={{ width: "100%", padding: "10px 12px", border: "1px solid var(--uc-line)", borderRadius: "4px", fontSize: "12px" }} />
+              <label htmlFor="contact-phone" style={{ fontSize: "9px", textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--uc-navy)", fontWeight: 700, display: "block", marginBottom: "4px" }}>Phone / WhatsApp Number</label>
+              <input id="contact-phone" name="phone" type="tel" required autoComplete="tel" placeholder="0800 000 0000" style={{ width: "100%", padding: "10px 12px", border: "1px solid var(--uc-line)", borderRadius: "4px", fontSize: "12px" }} />
             </div>
             <div>
-              <label style={{ fontSize: "9px", textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--uc-navy)", fontWeight: 700, display: "block", marginBottom: "4px" }}>Email Address</label>
-              <input placeholder="name@email.com" style={{ width: "100%", padding: "10px 12px", border: "1px solid var(--uc-line)", borderRadius: "4px", fontSize: "12px" }} />
+              <label htmlFor="contact-email" style={{ fontSize: "9px", textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--uc-navy)", fontWeight: 700, display: "block", marginBottom: "4px" }}>Email Address</label>
+              <input id="contact-email" name="email" type="email" required autoComplete="email" placeholder="name@email.com" style={{ width: "100%", padding: "10px 12px", border: "1px solid var(--uc-line)", borderRadius: "4px", fontSize: "12px" }} />
             </div>
             <div>
-              <label style={{ fontSize: "9px", textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--uc-navy)", fontWeight: 700, display: "block", marginBottom: "4px" }}>Message / Site Location</label>
-              <textarea placeholder="Tell us about your proposed project..." style={{ width: "100%", padding: "10px 12px", border: "1px solid var(--uc-line)", borderRadius: "4px", fontSize: "12px", minHeight: "80px" }} />
+              <label htmlFor="contact-message" style={{ fontSize: "9px", textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--uc-navy)", fontWeight: 700, display: "block", marginBottom: "4px" }}>Message / Site Location</label>
+              <textarea id="contact-message" name="message" required placeholder="Tell us about your proposed project..." style={{ width: "100%", padding: "10px 12px", border: "1px solid var(--uc-line)", borderRadius: "4px", fontSize: "12px", minHeight: "80px" }} />
             </div>
-            <Button variant="navy" size="md" onClick={() => alert("Message sent successfully! Our studio team will get back to you shortly.")}>
-              Send Direct Message
+            <Button variant="navy" size="md" type="submit">
+              Continue to WhatsApp
             </Button>
-          </div>
+          </form>
         </div>
       </ContactSplit>
       <PublicFooter />

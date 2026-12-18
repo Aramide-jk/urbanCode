@@ -1,0 +1,123 @@
+   ▲ Next.js 15.5.29
+   - Local:        http://localhost:3000
+   - Network:      http://192.168.1.206:3000
+   - Environments: .env.local
+
+ ✓ Starting...
+ ✓ Ready in 17.9s
+ ○ Compiling /middleware ...
+ ✓ Compiled /middleware in 2.1s (176 modules)
+ ○ Compiling / ...
+ ✓ Compiled / in 27.3s (934 modules)
+ GET / 200 in 42003ms
+ GET / 200 in 2740ms
+ GET / 200 in 496ms
+ ○ Compiling /login ...
+ ✓ Compiled /login in 9.7s (939 modules)
+ GET /login 200 in 11952ms
+ ○ Compiling /api/auth/me ...
+ ✓ Compiled /api/auth/me in 2000ms (1026 modules)
+ GET /api/auth/me 200 in 4297ms
+ ○ Compiling /admin/overview ...
+ ✓ Compiled /admin/overview in 1681ms (1037 modules)
+ GET /admin/overview 200 in 5258ms
+ ✓ Compiled in 1857ms (1030 modules)
+ GET / 200 in 829ms
+ ○ Compiling /manifest.webmanifest ...
+ ✓ Compiled /manifest.webmanifest in 1577ms (1039 modules)
+ GET /manifest.webmanifest 200 in 1897ms
+ GET /manifest.webmanifest 200 in 48ms
+ GET /login 200 in 399ms
+ GET /manifest.webmanifest 200 in 138ms
+ ✓ Compiled /api/auth/me in 322ms (674 modules)
+ GET /api/auth/me 200 in 2445ms
+ GET /admin/overview 200 in 1908ms
+ GET /manifest.webmanifest 200 in 125ms
+ ✓ Compiled in 2s (1041 modules)
+ ○ Compiling /admin/projects ...
+ ✓ Compiled /admin/projects in 3.6s (1051 modules)
+ GET /admin/projects 200 in 5157ms
+ ○ Compiling /api/clients ...
+ ✓ Compiled /api/clients in 1824ms (1065 modules)
+ GET /api/auth/me 200 in 3677ms
+ GET /manifest.webmanifest 200 in 41ms
+ GET /api/auth/me 200 in 4081ms
+ GET /api/projects 200 in 4752ms
+ GET /api/clients 200 in 4780ms
+ GET /api/clients 200 in 4786ms
+ GET /api/projects 200 in 5259ms
+ GET /admin/projects 200 in 588ms
+ GET /api/projects 200 in 1607ms
+ GET /api/auth/me 200 in 1765ms
+ GET /api/clients 200 in 1825ms
+ ○ Compiling /admin/team-permissions ...
+ ✓ Compiled /admin/team-permissions in 801ms (1067 modules)
+ GET /admin/team-permissions 200 in 1890ms
+ ○ Compiling /api/team ...
+ ✓ Compiled /admin/client-approval-gate in 1072ms (1069 modules)
+ ✓ Compiled in 476ms (371 modules)
+ GET /api/team 200 in 2223ms
+ GET /api/projects 200 in 2224ms
+ GET /admin/client-approval-gate 200 in 1471ms
+ GET /api/auth/me 200 in 938ms
+ ○ Compiling /admin/portfolio-cms ...
+ ✓ Compiled /admin/portfolio-cms in 990ms (1076 modules)
+ GET /api/projects 200 in 2578ms
+ GET /admin/portfolio-cms 200 in 1592ms
+ ○ Compiling /admin/finance ...
+ ✓ Compiled /admin/finance in 1095ms (1082 modules)
+ GET /admin/finance 200 in 1856ms
+ ○ Compiling /api/budgets ...
+ GET /api/projects 200 in 1839ms
+ ✓ Compiled /admin/messages in 3.2s (1086 modules)
+ GET /api/budgets 200 in 3803ms
+ GET /api/auth/me 200 in 3805ms
+ GET /admin/messages 200 in 2413ms
+ GET /api/auth/me 200 in 902ms
+ GET /api/projects 200 in 1455ms
+ ○ Compiling /admin/reports ...
+ ✓ Compiled /admin/reports in 848ms (1094 modules)
+ GET /admin/reports 200 in 1312ms
+ ○ Compiling /api/daily-summary ...
+ ✓ Compiled /api/daily-summary in 1795ms (1096 modules)
+ GET /api/daily-summary 200 in 3230ms
+ GET /api/auth/me 200 in 3742ms
+ ✓ Compiled in 1574ms (1092 modules)
+ POST /api/clients 201 in 1929ms
+ ✓ Compiled in 1506ms (1092 modules)
+ POST /api/projects 403 in 1951ms
+ ✓ Compiled in 1153ms (1090 modules)
+ ✓ Compiled in 1919ms (1090 modules)
+ GET / 200 in 367ms
+ ○ Compiling /manifest.webmanifest ...
+ ✓ Compiled /manifest.webmanifest in 5.4s (1078 modules)
+ GET /manifest.webmanifest 200 in 5064ms
+ GET /api/auth/me 200 in 2590ms
+ GET /api/auth/me 200 in 2606ms
+ GET /api/clients 200 in 3115ms
+ GET /api/projects 200 in 3514ms
+ GET /api/clients 200 in 3536ms
+ GET /api/projects 200 in 3545ms
+ GET /admin/overview 200 in 2165ms
+ GET /manifest.webmanifest 200 in 255ms
+ ○ Compiling /admin/team-permissions ...
+ ✓ Compiled /admin/team-permissions in 2s (703 modules)
+ GET /admin/team-permissions 200 in 2454ms
+ ✓ Compiled /api/projects in 367ms (699 modules)
+ ✓ Compiled (701 modules)
+ GET /api/projects 200 in 3200ms
+ GET /api/projects 200 in 3471ms
+ GET /manifest.webmanifest 200 in 35ms
+ GET /api/team 200 in 4027ms
+ GET /api/team 200 in 4416ms
+ GET /admin/projects 200 in 187ms
+ ○ Compiling /api/auth/me ...
+ ✓ Compiled /api/auth/me in 530ms (701 modules)
+ ✓ Compiled (703 modules)
+ GET /api/auth/me 200 in 2228ms
+ GET /api/projects 200 in 2434ms
+ GET /api/auth/me 200 in 2746ms
+ GET /api/projects 200 in 3006ms
+ GET /manifest.webmanifest 200 in 39ms
+ GET /api/clients 200 in 2946ms
+ GET /api/clients 200 in 3274ms

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import styled from "styled-components";
 import { Logo } from "@/components";
 import { FiBarChart2, FiFileText, FiMenu, FiMessageSquare, FiX } from "react-icons/fi";
@@ -18,14 +18,21 @@ const Side = styled.aside<{ $open: boolean }>`
   position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column;
   justify-content: space-between; padding: 28px 18px 20px; background: #112132; color: #fff;
   @media (max-width: 900px) {
-    position: fixed; z-index: 20; left: 0; top: 0; width: 270px; height: 100dvh;
+    position: fixed; z-index: 21; left: 0; top: 0; width: min(270px,86vw); height: 100dvh; overflow-y:auto;
+    visibility: ${(p) => p.$open ? "visible" : "hidden"};
     transform: translateX(${(p) => p.$open ? "0" : "-105%"}); transition: transform .2s ease;
-    box-shadow: ${(p) => p.$open ? "0 0 0 100vmax rgba(10,20,30,.35)" : "none"};
+    box-shadow: ${(p) => p.$open ? "16px 0 44px rgba(10,20,30,.28)" : "none"};
   }
 `;
 const Brand = styled.div`
   padding: 0 9px 24px; border-bottom: 1px solid rgba(255,255,255,.12);
   .rule { width: 38px; height: 2px; margin-top: 20px; background: #80223b; }
+`;
+const DrawerClose = styled.button`
+  display:none;
+  @media(max-width:900px){display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;margin:0 0 12px auto;border:1px solid rgba(255,255,255,.3);border-radius:7px;background:transparent;color:#fff;cursor:pointer}
+  &:focus-visible{outline:2px solid #fff;outline-offset:2px}
+  svg{width:21px;height:21px}
 `;
 const Nav = styled.nav`
   display: grid; gap: 7px; margin-top: 28px;
@@ -43,7 +50,7 @@ const Profile = styled.div`
 `;
 const Main = styled.main`
   min-width:0; padding:31px clamp(20px,3vw,48px) 48px; max-width:1800px; width:100%; margin:0 auto;
-  @media(max-width:600px){padding:15px 16px 32px;}
+  @media(max-width:900px){padding:15px 16px 32px;}
 `;
 const Top = styled.header`
   display:flex; justify-content:space-between; align-items:flex-start; gap:18px; margin-bottom:25px;
@@ -57,9 +64,19 @@ const Top = styled.header`
   @media(max-width:760px){flex-direction:column; .actions{justify-content:flex-start}.actions a{flex:1;justify-content:center}}
 `;
 const MenuButton = styled.button`
-  display:none; border:0; background:transparent; color:#112132; padding:5px; margin-right:6px;
-  @media(max-width:900px){display:inline-flex; vertical-align:middle;}
+  display:none; border:1px solid #dcd7cf; border-radius:7px; background:#fffdf9; color:#112132; width:44px;height:44px;align-items:center;justify-content:center;
+  @media(max-width:900px){display:inline-flex;}
+  &:focus-visible{outline:2px solid #80223b;outline-offset:2px}
   svg{width:22px;height:22px}
+`;
+const MobileBar = styled.div`
+  display:none;
+  @media(max-width:900px){display:flex;align-items:center;gap:13px;position:sticky;top:0;z-index:19;margin:-15px -16px 20px;padding:10px 16px;min-height:66px;background:#fffdf9;border-bottom:1px solid #e6e1d9}
+  strong{font-size:14px;letter-spacing:.16em;color:#112132}
+`;
+const Backdrop = styled.button`
+  display:none;
+  @media(max-width:900px){display:block;position:fixed;inset:0;z-index:20;border:0;background:rgba(10,20,30,.38)}
 `;
 const links = [
   { label:"Overview", href:"/client/dashboard", icon:<FiBarChart2 /> },
@@ -70,11 +87,20 @@ const links = [
 
 export default function ClientWorkspaceShell({ children, title, subtitle, actions, profileName, projectTitle }: { children:ReactNode; title:string; subtitle?:string; actions?:ReactNode; profileName?:string; projectTitle?:string }) {
   const pathname=usePathname(); const [open,setOpen]=useState(false);
+  const menuRef=useRef<HTMLButtonElement>(null);
+  useEffect(()=>{setOpen(false)},[pathname]);
+  useEffect(()=>{
+    if(!open)return;
+    const close=(event:KeyboardEvent)=>{if(event.key==="Escape"){setOpen(false);menuRef.current?.focus()}};
+    window.addEventListener("keydown",close);
+    return()=>window.removeEventListener("keydown",close);
+  },[open]);
   return <Root>
-    <Side $open={open} aria-label="Client navigation">
-      <div><Brand><Logo light href="/" /><div className="rule" /></Brand><Nav aria-label="Project navigation">{links.map(link=><Link key={link.href} href={link.href} aria-current={pathname===link.href?"page":undefined} onClick={()=>setOpen(false)}>{link.icon}<span>{link.label}</span></Link>)}</Nav></div>
+    {open&&<Backdrop type="button" aria-label="Close navigation" onClick={()=>setOpen(false)}/>}
+    <Side id="client-navigation" $open={open} aria-label="Client navigation">
+      <div><DrawerClose type="button" aria-label="Close navigation" onClick={()=>{setOpen(false);menuRef.current?.focus()}}><FiX aria-hidden="true"/></DrawerClose><Brand><Logo light href="/" /><div className="rule" /></Brand><Nav aria-label="Project navigation">{links.map(link=><Link key={link.href} href={link.href} aria-current={pathname===link.href?"page":undefined} onClick={()=>setOpen(false)}>{link.icon}<span>{link.label}</span></Link>)}</Nav></div>
       <Profile><span className="avatar" aria-hidden="true">{(profileName||"C").slice(0,1).toUpperCase()}</span><div><strong>{profileName||"Client account"}</strong><small>{projectTitle||"UrbanCode project portal"}</small></div></Profile>
     </Side>
-    <Main><Top><div><MenuButton type="button" aria-label={open?"Close navigation":"Open navigation"} aria-expanded={open} onClick={()=>setOpen(!open)}>{open?<FiX/>:<FiMenu/>}</MenuButton><h1>{title}</h1>{subtitle&&<p>{subtitle}</p>}</div><div className="actions">{actions}</div></Top>{children}</Main>
+    <Main><MobileBar><MenuButton ref={menuRef} type="button" aria-label={open?"Close navigation":"Open navigation"} aria-controls="client-navigation" aria-expanded={open} onClick={()=>setOpen(!open)}>{open?<FiX/>:<FiMenu/>}</MenuButton><strong>URBAN·CODE</strong></MobileBar><Top><div><h1>{title}</h1>{subtitle&&<p>{subtitle}</p>}</div><div className="actions">{actions}</div></Top>{children}</Main>
   </Root>;
 }

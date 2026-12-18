@@ -4,6 +4,7 @@ import { useState } from "react";
 import styled from "styled-components";
 import { PublicNav, PublicFooter } from "@/layouts";
 import { Button } from "@/components";
+import { openWhatsApp } from "@/lib/whatsapp";
 
 const BookingShell = styled.div`
   display: grid;
@@ -65,7 +66,28 @@ const MeetingCard = styled.div<{ $selected: boolean }>`
 
 export default function BookingWrapper() {
   const [selectedFormat, setSelectedFormat] = useState("call");
-  const [confirmed, setConfirmed] = useState(false);
+  const [prepared, setPrepared] = useState(false);
+
+  const requestConsultation = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const details = new FormData(event.currentTarget);
+    const format = {
+      call: "Discovery Call",
+      office: "Project Consultation at Zaria Studio",
+      site: "Site Inspection",
+      corporate: "Corporate Briefing",
+    }[selectedFormat as "call" | "office" | "site" | "corporate"];
+    openWhatsApp([
+      "Hello UrbanCode, I would like to request a consultation.",
+      `Name: ${details.get("name")}`,
+      `Phone: ${details.get("phone")}`,
+      `Meeting format: ${format}`,
+      `Preferred date: ${details.get("date")}`,
+      `Time slot: ${details.get("time")}`,
+      `Project details: ${details.get("message") || "Not provided"}`,
+    ].join("\n"));
+    setPrepared(true);
+  };
 
   return (
     <div>
@@ -76,7 +98,7 @@ export default function BookingWrapper() {
           <h1>Let’s talk through your ideas.</h1>
           <p>
             Choose the most convenient format. Our team will review your project brief and confirm your
-            calendar appointment by phone or email.
+            consultation request with us through WhatsApp. Press Send there to deliver it.
           </p>
         </Intro>
 
@@ -86,15 +108,8 @@ export default function BookingWrapper() {
           </div>
           <h2 style={{ fontSize: "24px", margin: "6px 0 18px" }}>Choose a Meeting Format</h2>
 
-          {confirmed ? (
-            <div style={{ padding: "30px", background: "var(--uc-green-bg)", border: "1px solid var(--uc-green)", borderRadius: "var(--r-xs)" }}>
-              <h3 style={{ color: "var(--uc-green)", marginBottom: "8px" }}>Consultation Requested!</h3>
-              <p style={{ fontSize: "12px" }}>
-                We have received your requested date and meeting format. Our executive coordinator will send you a calendar invitation and confirmation via WhatsApp / email.
-              </p>
-            </div>
-          ) : (
-            <div>
+          {prepared && <p role="status" style={{ padding: "12px", background: "var(--uc-green-bg)", borderRadius: "var(--r-xs)", fontSize: "12px" }}>Your consultation request is ready in WhatsApp. Press Send there to deliver it.</p>}
+          <form onSubmit={requestConsultation}>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "20px" }}>
                 <MeetingCard $selected={selectedFormat === "call"} onClick={() => setSelectedFormat("call")}>
                   <span style={{ fontSize: "9px", textTransform: "uppercase", color: "var(--uc-wine)", fontWeight: 700 }}>Virtual</span>
@@ -123,37 +138,36 @@ export default function BookingWrapper() {
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14px" }}>
                 <div>
-                  <label style={{ fontSize: "9px", textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--uc-navy)", fontWeight: 700, display: "block", marginBottom: "4px" }}>Full Name</label>
-                  <input placeholder="Your Name" style={{ width: "100%", padding: "10px", border: "1px solid var(--uc-line)", borderRadius: "4px", fontSize: "12px" }} />
+                  <label htmlFor="booking-name" style={{ fontSize: "9px", textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--uc-navy)", fontWeight: 700, display: "block", marginBottom: "4px" }}>Full Name</label>
+                  <input id="booking-name" name="name" required autoComplete="name" placeholder="Your Name" style={{ width: "100%", padding: "10px", border: "1px solid var(--uc-line)", borderRadius: "4px", fontSize: "12px" }} />
                 </div>
                 <div>
-                  <label style={{ fontSize: "9px", textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--uc-navy)", fontWeight: 700, display: "block", marginBottom: "4px" }}>Phone Number</label>
-                  <input placeholder="0800 000 0000" style={{ width: "100%", padding: "10px", border: "1px solid var(--uc-line)", borderRadius: "4px", fontSize: "12px" }} />
+                  <label htmlFor="booking-phone" style={{ fontSize: "9px", textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--uc-navy)", fontWeight: 700, display: "block", marginBottom: "4px" }}>Phone Number</label>
+                  <input id="booking-phone" name="phone" type="tel" required autoComplete="tel" placeholder="0800 000 0000" style={{ width: "100%", padding: "10px", border: "1px solid var(--uc-line)", borderRadius: "4px", fontSize: "12px" }} />
                 </div>
                 <div>
-                  <label style={{ fontSize: "9px", textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--uc-navy)", fontWeight: 700, display: "block", marginBottom: "4px" }}>Preferred Date</label>
-                  <input type="date" defaultValue="2026-11-25" style={{ width: "100%", padding: "10px", border: "1px solid var(--uc-line)", borderRadius: "4px", fontSize: "12px" }} />
+                  <label htmlFor="booking-date" style={{ fontSize: "9px", textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--uc-navy)", fontWeight: 700, display: "block", marginBottom: "4px" }}>Preferred Date</label>
+                  <input id="booking-date" name="date" type="date" required style={{ width: "100%", padding: "10px", border: "1px solid var(--uc-line)", borderRadius: "4px", fontSize: "12px" }} />
                 </div>
                 <div>
-                  <label style={{ fontSize: "9px", textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--uc-navy)", fontWeight: 700, display: "block", marginBottom: "4px" }}>Time Slot</label>
-                  <select style={{ width: "100%", padding: "10px", border: "1px solid var(--uc-line)", borderRadius: "4px", fontSize: "12px" }}>
+                  <label htmlFor="booking-time" style={{ fontSize: "9px", textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--uc-navy)", fontWeight: 700, display: "block", marginBottom: "4px" }}>Time Slot</label>
+                  <select id="booking-time" name="time" style={{ width: "100%", padding: "10px", border: "1px solid var(--uc-line)", borderRadius: "4px", fontSize: "12px" }}>
                     <option>Morning (10:00 AM – 11:30 AM)</option>
                     <option>Afternoon (2:00 PM – 3:30 PM)</option>
                   </select>
                 </div>
                 <div style={{ gridColumn: "1 / -1" }}>
-                  <label style={{ fontSize: "9px", textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--uc-navy)", fontWeight: 700, display: "block", marginBottom: "4px" }}>What would you like to discuss?</label>
-                  <textarea placeholder="Briefly outline your site location or architectural requirements..." style={{ width: "100%", padding: "10px", border: "1px solid var(--uc-line)", borderRadius: "4px", fontSize: "12px", minHeight: "70px" }} />
+                  <label htmlFor="booking-message" style={{ fontSize: "9px", textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--uc-navy)", fontWeight: 700, display: "block", marginBottom: "4px" }}>What would you like to discuss?</label>
+                  <textarea id="booking-message" name="message" placeholder="Briefly outline your site location or architectural requirements..." style={{ width: "100%", padding: "10px", border: "1px solid var(--uc-line)", borderRadius: "4px", fontSize: "12px", minHeight: "70px" }} />
                 </div>
               </div>
 
               <div style={{ marginTop: "20px" }}>
-                <Button variant="primary" size="md" onClick={() => setConfirmed(true)}>
-                  Request Consultation Appointment
+                <Button variant="primary" size="md" type="submit">
+                  Continue to WhatsApp
                 </Button>
               </div>
-            </div>
-          )}
+          </form>
         </div>
       </BookingShell>
       <PublicFooter />

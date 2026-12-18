@@ -22,7 +22,7 @@ const Layout=styled.div`
   .timeline{display:grid;gap:9px;margin-top:13px}.stage{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:12px;align-items:start;padding:13px 15px;border:1px solid #e6e1d9;border-radius:7px;background:#fffdf9}.stage .dot{width:22px;height:22px;display:grid;place-items:center;border-radius:50%;border:2px solid #b9b9b5;color:#fff;font-size:12px}.stage.done .dot{border-color:#2c6b48;background:#2c6b48}.stage.current .dot{border-color:#7d263b;background:#7d263b}.stage strong{color:#10263f;font-size:13px}.stage small{color:#65717b;font-size:10px}.stage p{margin:5px 0 0;font-size:11px}
   .empty{padding:24px;border:1px solid #e6e1d9;border-radius:9px;background:#fffdf9}.error{color:#922b40;background:#f9ecef;padding:12px;border-radius:6px}
   @media(max-width:850px){.overview{grid-template-columns:repeat(2,1fr)}.metric:nth-child(2){border-right:0}.metric:nth-child(n+3){border-top:1px solid #e6e1d9}}
-  @media(max-width:520px){.hero{padding:22px 18px}.overview{grid-template-columns:1fr;padding:10px 16px}.metric{border-right:0;border-top:1px solid #e6e1d9;padding:14px 0}.metric:first-child{border-top:0}}
+  @media(max-width:520px){.hero{padding:22px 18px}.overview{grid-template-columns:1fr;padding:10px 16px}.metric{border-right:0;border-top:1px solid #e6e1d9;padding:14px 0}.metric:first-child{border-top:0}.stage{grid-template-columns:24px minmax(0,1fr)}.stage>small{grid-column:2}.update{padding:16px}}
 `;
 
 export default function DashboardConnected(){

@@ -11,6 +11,16 @@ const opsNavLinks = [
   { label: "QS Valuations & BOQ", href: "/ops/qs-valuations", icon: "📊" },
 ];
 
+const KpiGrid = styled.div`
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:24px;
+  @media(max-width:900px){grid-template-columns:repeat(2,minmax(0,1fr))}
+  @media(max-width:520px){grid-template-columns:1fr}
+`;
+const TableScroll = styled.div`
+  width:100%;overflow-x:auto;overscroll-behavior-x:contain;
+  table{min-width:620px}
+`;
+
 export default function QsValuations() {
   return (
     <WorkspaceShell
@@ -28,7 +38,7 @@ export default function QsValuations() {
       }
     >
       {/* COST KPIS */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "12px", marginBottom: "24px" }}>
+      <KpiGrid>
         <div style={{ background: "#fff", padding: "16px", border: "1px solid var(--uc-line)", borderRadius: "var(--r-xs)" }}>
           <span style={{ fontSize: "9px", textTransform: "uppercase", color: "var(--uc-grey)" }}>Total Contract Sum</span>
           <strong style={{ fontSize: "22px", color: "var(--uc-navy)", display: "block" }}>₦148.5M</strong>
@@ -49,14 +59,14 @@ export default function QsValuations() {
           <strong style={{ fontSize: "22px", color: "var(--uc-navy)", display: "block" }}>₦7.42M</strong>
           <span style={{ fontSize: "9px", color: "var(--uc-grey)" }}>5% Defect Liability</span>
         </div>
-      </div>
+      </KpiGrid>
 
       <Card>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
           <h3 style={{ fontSize: "16px" }}>Element Cost & Valuation Summary</h3>
         </div>
 
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "11px" }}>
+        <TableScroll><table style={{ width: "100%", borderCollapse: "collapse", fontSize: "11px" }}>
           <thead>
             <tr style={{ background: "#fafafa" }}>
               <th style={{ padding: "10px", textAlign: "left", fontSize: "9px", textTransform: "uppercase", color: "var(--uc-grey)" }}>Element Description</th>
@@ -89,7 +99,7 @@ export default function QsValuations() {
               <td><Pill tone="default">Pending</Pill></td>
             </tr>
           </tbody>
-        </table>
+        </table></TableScroll>
       </Card>
     </WorkspaceShell>
   );
