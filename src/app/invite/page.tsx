@@ -27,6 +27,7 @@ export default function InvitePage() {
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [signedInEmail, setSignedInEmail] = useState<string | null>(null);
 
   const claim = async (inviteToken: string) => {
     const response = await fetch("/api/invitations/claim", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: inviteToken }) });
@@ -44,14 +45,18 @@ export default function InvitePage() {
     if (!isSupabaseConfigured()) { setMessage("The UrbanCode data service is not configured yet."); return; }
     const check = async () => {
       const { data } = await createClient().auth.getUser();
-      if (!data.user) return;
-      setBusy(true);
-      try { await claim(value); }
-      catch (error) { setMessage(error instanceof Error ? error.message : "Could not accept this invitation."); }
-      finally { setBusy(false); }
+      setSignedInEmail(data.user?.email || null);
     };
     void check();
   }, []);
+
+  const continueSignedIn = async () => {
+    if (!token) return;
+    setBusy(true); setMessage("");
+    try { await claim(token); }
+    catch (error) { setMessage(error instanceof Error ? error.message : "Could not accept this invitation."); }
+    finally { setBusy(false); }
+  };
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault(); if (!token || !isSupabaseConfigured()) return;
@@ -73,6 +78,10 @@ export default function InvitePage() {
 
   return <Page><div className="card"><Logo /><h1>Join UrbanCode</h1><p>Use the email address that received this invitation. Your project access begins after your account is verified.</p>
     {message && <div className="message" role="status">{message}</div>}
+    {token && signedInEmail && <div className="message" style={{ background: "#edf2f4", color: "var(--uc-navy)" }}>
+      Signed in as <strong>{signedInEmail}</strong>. Continue only if this is the email that received the invitation.
+      <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void continueSignedIn()} style={{ display: "block", marginTop: 12 }}>Continue as {signedInEmail}</Button>
+    </div>}
     {token && <form onSubmit={submit}>
       {mode === "create_account" && <><label htmlFor="invite-name">Full name</label><input id="invite-name" value={name} onChange={(event) => setName(event.target.value)} required maxLength={120} /></>}
       <label htmlFor="invite-email">Email</label><input id="invite-email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required />

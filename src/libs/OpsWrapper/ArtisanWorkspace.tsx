@@ -99,7 +99,7 @@ export default function ArtisanWorkspace(){
     })();return()=>{active=false};
   },[]);
   useEffect(()=>{void loadData(projectId)},[projectId,loadData]);
-  useEffect(()=>{if("serviceWorker" in navigator)void navigator.serviceWorker.register("/urbancode-sw.js").catch(()=>{})},[]);
+  useEffect(()=>{if(process.env.NODE_ENV === "production" && "serviceWorker" in navigator)void navigator.serviceWorker.register("/urbancode-sw.js").catch(()=>{})},[]);
   const refreshQueue=useCallback(async()=>{if(userId)setOfflineRows(await listArtisanWork(userId,projectId).catch(()=>[]))},[userId,projectId]);
   useEffect(()=>{void refreshQueue()},[refreshQueue]);
   useEffect(()=>{

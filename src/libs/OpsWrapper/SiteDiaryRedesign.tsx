@@ -265,7 +265,7 @@ export default function SiteDiaryRedesign() {
     document.addEventListener("visibilitychange",onVisibility);
     navigator.serviceWorker?.addEventListener("message",onMessage);
     const timer=window.setInterval(run,30000);
-    if("serviceWorker" in navigator)void navigator.serviceWorker.register("/urbancode-sw.js").catch(()=>{});
+    if(process.env.NODE_ENV === "production" && "serviceWorker" in navigator)void navigator.serviceWorker.register("/urbancode-sw.js").catch(()=>{});
     return()=>{window.removeEventListener("online",run);document.removeEventListener("visibilitychange",onVisibility);navigator.serviceWorker?.removeEventListener("message",onMessage);window.clearInterval(timer)};
   },[employee?.id,projectId,reportDate]);
 

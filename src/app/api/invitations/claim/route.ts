@@ -15,6 +15,12 @@ export async function POST(request: Request) {
   const { data: userData, error: authError } = await supabase.auth.getUser();
   if (authError || !userData.user) return apiError(401, "UNAUTHENTICATED", "Sign in with the invited email address first.");
   const { data, error } = await supabase.rpc("claim_team_invitation", { _token: parsed.data.token });
+  if (error?.code === "42501" && error.message === "Sign in with the invited email address") {
+    return apiError(403, "INVITED_EMAIL_REQUIRED", "This browser is signed in with another email. Sign in with the email that received the invitation.");
+  }
+  if (error?.code === "42501" && error.message === "Verify your email before accepting") {
+    return apiError(403, "EMAIL_VERIFICATION_REQUIRED", "Verify the invited email address, then return to this link to join.");
+  }
   if (error) return mapDatabaseError(error);
   return noStoreJson({ data: { role: data.role, status: data.status } });
 }

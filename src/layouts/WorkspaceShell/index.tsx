@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import styled from "styled-components";
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
-import { Logo, Avatar, Pill } from "@/components";
-import { LuBuilding2, LuCalculator, LuChevronDown, LuClipboardList, LuGlobe, LuHardHat, LuLayoutDashboard, LuMenu, LuPackage, LuRuler, LuShieldCheck, LuUsers, LuX } from "react-icons/lu";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Logo, Pill } from "@/components";
+import { LuMenu, LuX } from "react-icons/lu";
 import { useApp } from "@/hooks/Context/AppContext";
 
 interface ISidebarLink {
@@ -29,22 +29,22 @@ interface IWorkspaceShellProps {
   children: ReactNode;
 }
 
-const ShellRoot = styled.div<{ $executive: boolean; $site: boolean }>`
+const ShellRoot = styled.div`
   display: grid;
-  grid-template-columns: ${(p) => p.$executive || p.$site ? "260px 1fr" : "240px 1fr"};
+  grid-template-columns: 260px minmax(0, 1fr);
   min-height: 100vh;
   min-height: 100dvh;
-  background: ${(p) => p.$executive || p.$site ? "#F7F4F0" : "#f4f6f8"};
+  background: #f4f6f8;
 
   @media (max-width: 900px) {
     grid-template-columns: 1fr;
   }
 `;
 
-const Sidebar = styled.aside<{ $executive: boolean; $site: boolean; $prominent: boolean; $mobileOpen: boolean }>`
+const Sidebar = styled.aside<{ $mobileOpen: boolean }>`
   background: var(--uc-navy);
   color: #ffffff;
-  padding: ${(p) => p.$prominent ? "28px 20px 22px" : "24px 18px"};
+  padding: 24px 18px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -53,7 +53,11 @@ const Sidebar = styled.aside<{ $executive: boolean; $site: boolean; $prominent: 
   min-height: 100dvh;
   align-self: stretch;
 
-  ${(p) => p.$prominent && `position: sticky; top: 0; height: 100vh; height: 100dvh; overflow-y: auto;`}
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
 
   @media (max-width: 900px) {
     display: flex;
@@ -99,21 +103,20 @@ const UserCard = styled.div`
   }
 `;
 
-const NavList = styled.nav<{ $prominent: boolean }>`
+const NavList = styled.nav`
   display: flex;
   flex-direction: column;
-  gap: ${(p) => p.$prominent ? "7px" : "4px"};
-  margin-top: ${(p) => p.$prominent ? "28px" : "0"};
+  gap: 4px;
 `;
 
-const NavItem = styled(Link)<{ $active: boolean; $prominent: boolean }>`
-  padding: ${(p) => p.$prominent ? "15px 14px" : "10px 12px"};
-  min-height: ${(p) => p.$prominent ? "56px" : "0"};
-  font-size: ${(p) => p.$prominent ? "15px" : "11px"};
+const NavItem = styled(Link)<{ $active: boolean }>`
+  padding: 10px 12px;
+  min-height: 40px;
+  font-size: 11px;
   color: ${(p) => (p.$active ? "#ffffff" : "#CAD3DC")};
-  background: ${(p) => (p.$active ? (p.$prominent ? "#573344" : "rgba(255, 255, 255, 0.12)") : "transparent")};
-  border-left: ${(p) => (p.$prominent ? "0" : p.$active ? "3px solid var(--uc-wine)" : "3px solid transparent")};
-  border-radius: ${(p) => p.$prominent ? "10px" : "var(--r-xs)"};
+  background: ${(p) => (p.$active ? "rgba(255, 255, 255, 0.12)" : "transparent")};
+  border-left: ${(p) => p.$active ? "3px solid var(--uc-wine)" : "3px solid transparent"};
+  border-radius: var(--r-xs);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -121,50 +124,21 @@ const NavItem = styled(Link)<{ $active: boolean; $prominent: boolean }>`
   transition: all 0.15s ease;
 
   &:hover {
-    background: ${(p) => p.$active && p.$prominent ? "#573344" : "rgba(255, 255, 255, 0.08)"};
+    background: rgba(255, 255, 255, 0.08);
     color: #ffffff;
   }
 
-  .link-content { display:flex; align-items:center; gap:12px; min-width:0; }
-  .nav-icon { display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; flex:none; }
-  .nav-icon svg { width:20px; height:20px; stroke-width:2; }
+  .link-content { display:flex; align-items:center; min-width:0; }
 
   .badge {
-    background: ${(p) => p.$prominent ? "#8B2946" : "var(--uc-wine)"};
+    background: var(--uc-wine);
     color: #fff;
-    font-size: ${(p) => p.$prominent ? "12px" : "9px"};
-    padding: ${(p) => p.$prominent ? "0" : "1px 6px"};
-    width: ${(p) => p.$prominent ? "36px" : "auto"};
-    height: ${(p) => p.$prominent ? "36px" : "auto"};
+    font-size: 9px;
+    padding: 1px 6px;
     border-radius: var(--r-pill);
     font-weight: 700;
     display:inline-flex; align-items:center; justify-content:center;
   }
-`;
-
-const SidebarRule = styled.div`
-  height:1px; background:rgba(255,255,255,.17); margin-top:24px;
-`;
-
-const SectionLabel = styled.div`
-  margin:24px 0 7px; color:#8fa1b1; font-size:13px; font-weight:500; text-transform:uppercase;
-  &:first-child { margin-top:0; }
-`;
-
-const ExecutiveProfile = styled.div`
-  padding:22px 0 0; border-top:1px solid rgba(255,255,255,.17); display:flex; align-items:center; gap:12px;
-  .profile-avatar > div { background:#324a60; border:0; }
-  .profile-copy { flex:1; min-width:0; }
-  strong { display:block; font-size:15px; font-weight:650; color:#f4f6f8; white-space:nowrap; }
-  small { display:block; margin-top:3px; color:#adbac6; font-size:13px; }
-  .authority { display:block; margin-top:2px; color:#8194a5; font-size:11px; }
-  .chevron { width:20px; height:20px; flex:none; }
-`;
-
-const ReturnButton = styled.button`
-  width:100%; margin-top:15px; padding:10px 12px; border:1px solid rgba(255,255,255,.24); border-radius:6px;
-  color:#e7edf2; background:transparent; font-size:11px; cursor:pointer;
-  &:hover { background:rgba(255,255,255,.08); }
 `;
 
 const MobileBackdrop = styled.button`
@@ -211,7 +185,7 @@ const MainContent = styled.main`
   }
 `;
 
-const HeaderBar = styled.div<{ $prominent: boolean }>`
+const HeaderBar = styled.div`
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
@@ -220,7 +194,7 @@ const HeaderBar = styled.div<{ $prominent: boolean }>`
   gap: 16px;
 
   h1 {
-    font-size: ${(p) => p.$prominent ? "clamp(28px,2.4vw,36px)" : "26px"};
+    font-size: 26px;
     margin: 4px 0 2px;
   }
 
@@ -248,8 +222,6 @@ export default function WorkspaceShell({
   const { approvals } = useApp();
   const pendingCount = approvals.filter((item) => item.status === "pending").length;
   const executive = ["executive ceo", "super admin"].includes(roleTitle.toLowerCase());
-  const siteWorkspace = roleTitle.toLowerCase().includes("site") && !executive;
-  const prominent = executive || siteWorkspace;
   useEffect(() => { setMobileOpen(false); }, [pathname]);
   useEffect(() => {
     if (!mobileOpen) return;
@@ -262,60 +234,34 @@ export default function WorkspaceShell({
     window.addEventListener("keydown", handleEscape);
     return () => window.removeEventListener("keydown", handleEscape);
   }, [mobileOpen]);
-  const iconFor = (href: string) => {
-    if (href === "/admin/overview") return <LuLayoutDashboard />;
-    if (href === "/admin/projects") return <LuBuilding2 />;
-    if (href === "/admin/client-approval-gate") return <LuShieldCheck />;
-    if (href === "/admin/team-permissions") return <LuUsers />;
-    if (href === "/admin/portfolio-cms") return <LuGlobe />;
-    if (href === "/ops/inventory") return <LuPackage />;
-    if (href === "/ops/site-diary") return <LuClipboardList />;
-    if (href === "/ops/drawings") return <LuRuler />;
-    if (href === "/ops/qs-valuations") return <LuCalculator />;
-    return null;
-  };
-
   return (
-    <ShellRoot $executive={executive} $site={siteWorkspace}>
+    <ShellRoot>
       {mobileOpen && <MobileBackdrop type="button" aria-label="Close navigation" onClick={() => setMobileOpen(false)} />}
-      <Sidebar id="workspace-navigation" aria-label="Workspace navigation" $executive={executive} $site={siteWorkspace} $prominent={prominent} $mobileOpen={mobileOpen}>
+      <Sidebar id="workspace-navigation" aria-label="Workspace navigation" $mobileOpen={mobileOpen}>
         <div>
           <SidebarCloseButton type="button" aria-label="Close navigation" onClick={() => { setMobileOpen(false); mobileMenuRef.current?.focus(); }}><LuX aria-hidden="true" /></SidebarCloseButton>
           <Logo light href="/" />
-          {prominent ? <SidebarRule /> : <UserCard>
+          <UserCard>
             <span className="role">{roleTitle}</span>
             <div className="name">{userName}</div>
             {userSubtitle && <div className="sub">{userSubtitle}</div>}
-          </UserCard>}
+          </UserCard>
 
-          <NavList $prominent={prominent}>
-            {links.map((link, index) => {
-              const previous = links[index - 1];
-              const showSection = executive && link.section && link.section !== previous?.section;
-              const showSiteSection = siteWorkspace && index === 0;
+          <NavList>
+            {links.map((link) => {
               const badge = executive && link.href === "/admin/client-approval-gate" ? (pendingCount > 0 ? String(pendingCount) : undefined) : link.badge;
-              return <Fragment key={link.href}>
-                {(showSection || showSiteSection) && <SectionLabel>{executive ? link.section : "Site Operations"}</SectionLabel>}
-                <NavItem href={link.href} onClick={() => setMobileOpen(false)} $active={pathname === link.href} $prominent={prominent}>
+              return <NavItem key={link.href} href={link.href} onClick={() => setMobileOpen(false)} $active={pathname === link.href}>
                   <span className="link-content">
-                    {prominent ? <span className="nav-icon" aria-hidden="true">{iconFor(link.href)}</span> : link.icon && <span style={{ marginRight: "8px" }}>{link.icon}</span>}
+                    {link.icon && <span style={{ marginRight: "8px" }}>{link.icon}</span>}
                     <span>{link.label}</span>
                   </span>
                   {badge && <span className="badge" aria-label={`${badge} pending approvals`}>{badge}</span>}
-                </NavItem>
-              </Fragment>;
+                </NavItem>;
             })}
           </NavList>
         </div>
 
-        {prominent ? <div>
-          <ExecutiveProfile>
-            <div className="profile-avatar"><Avatar name={userName} size={48} /></div>
-            <div className="profile-copy"><strong>{userName}</strong><small>{roleTitle}</small><span className="authority">{userSubtitle}</span></div>
-            <LuChevronDown className="chevron" aria-hidden="true" />
-          </ExecutiveProfile>
-          <ReturnButton type="button" onClick={() => router.push("/")}>↗ &nbsp; Return to Public Website</ReturnButton>
-        </div> : <div>
+        <div>
           <button
             onClick={() => router.push("/")}
             style={{
@@ -333,7 +279,7 @@ export default function WorkspaceShell({
           >
             ← Return to Public Website
           </button>
-        </div>}
+        </div>
       </Sidebar>
 
       <MainContent>
@@ -341,7 +287,7 @@ export default function WorkspaceShell({
           <MobileMenuButton ref={mobileMenuRef} type="button" aria-label={mobileOpen ? "Close navigation" : "Open navigation"} aria-controls="workspace-navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen((open) => !open)}>{mobileOpen ? <LuX aria-hidden="true" /> : <LuMenu aria-hidden="true" />}</MobileMenuButton>
           <span className="brand">URBAN·CODE</span><span className="role">{roleTitle}</span>
         </MobileTopBar>
-        <HeaderBar $prominent={prominent}>
+        <HeaderBar>
           <div>
             {badgeLabel && <Pill tone="wine">{badgeLabel}</Pill>}
             <h1>{headerTitle}</h1>

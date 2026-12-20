@@ -23,6 +23,28 @@ export default function RootLayout({
     <html lang="en">
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        {process.env.NODE_ENV === "development" && (
+          <script
+            dangerouslySetInnerHTML={{
+              __html: `
+                (async () => {
+                  if (!("serviceWorker" in navigator)) return;
+                  const registrations = await navigator.serviceWorker.getRegistrations();
+                  const owned = registrations.filter((registration) =>
+                    [registration.active, registration.waiting, registration.installing].some(
+                      (worker) => worker && new URL(worker.scriptURL).pathname === "/urbancode-sw.js"
+                    )
+                  );
+                  await Promise.all(owned.map((registration) => registration.unregister()));
+                  const cacheNames = await caches.keys();
+                  const stale = cacheNames.filter((name) => name.startsWith("urbancode-shell-"));
+                  await Promise.all(stale.map((name) => caches.delete(name)));
+                  if (owned.length || stale.length) location.reload();
+                })().catch(() => {});
+              `,
+            }}
+          />
+        )}
       </head>
       <body>
         <StyledComponentsRegistry>
