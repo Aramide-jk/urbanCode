@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Logo, Pill } from "@/components";
 import { LuMenu, LuX } from "react-icons/lu";
 import { useApp } from "@/hooks/Context/AppContext";
+import { signOutOfWorkspace } from "@/lib/auth/signout";
 
 interface ISidebarLink {
   label: string;
@@ -262,6 +263,7 @@ export default function WorkspaceShell({
         </div>
 
         <div>
+          <button type="button" onClick={async () => { try { if (await signOutOfWorkspace()) router.replace("/login"); } catch { window.alert("Could not sign out. Please try again."); } }} style={{background:"transparent",border:"1px solid rgba(255,255,255,.25)",color:"#fff",padding:"8px 12px",width:"100%",borderRadius:4,fontSize:10,cursor:"pointer",marginBottom:8}}>Sign out</button>
           <button
             onClick={() => router.push("/")}
             style={{

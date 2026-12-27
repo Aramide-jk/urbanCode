@@ -1,19 +1,22 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { PublicNav, PublicFooter } from "@/layouts";
 import { Pill } from "@/components";
 import { FilterBar, PortfolioHero, PortfolioSection, ProjectsGrid } from "./styled";
-import { MOCK_PROJECTS } from "@/constants/mockData";
+type Work = { id:string;slug:string;title:string;category:string;location:string;hero_image:string|null;status_label:string };
 
 export default function PortfolioWrapper() {
   const [filter, setFilter] = useState("All");
+  const [projects,setProjects]=useState<Work[]>([]);
+  const [error,setError]=useState("");
+  useEffect(()=>{fetch("/api/portfolio").then(async r=>{if(!r.ok)throw Error();return r.json()}).then(r=>setProjects(r.data)).catch(()=>setError("Portfolio could not be loaded. Please try again later."))},[]);
 
   const filtered =
     filter === "All"
-      ? MOCK_PROJECTS
-      : MOCK_PROJECTS.filter((p) => p.category.toLowerCase() === filter.toLowerCase());
+      ? projects
+      : projects.filter((p) => p.category.toLowerCase() === filter.toLowerCase());
 
   return (
     <div>
@@ -39,12 +42,13 @@ export default function PortfolioWrapper() {
         </FilterBar>
 
         <ProjectsGrid>
+          {error && <p role="alert">{error}</p>}
           {filtered.map((p) => (
             <Link key={p.id} href={`/projects/${p.slug}`} className="project-card">
-              <div className="media" style={{ backgroundImage: `url(${p.heroImage})` }}>
+              <div className="media" style={{ backgroundImage: p.hero_image ? `url(${p.hero_image})` : undefined }}>
                 <div style={{ position: "absolute", top: "10px", left: "10px" }}>
-                  <Pill tone={p.status === "completed" ? "green" : "amber"}>
-                    {p.statusLabel}
+                  <Pill tone="default">
+                    {p.status_label}
                   </Pill>
                 </div>
               </div>

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import styled from "styled-components";
 import { Logo } from "@/components";
 import { FiBarChart2, FiFileText, FiMenu, FiMessageSquare, FiX } from "react-icons/fi";
+import { signOutOfWorkspace } from "@/lib/auth/signout";
 
 const Root = styled.div`
   min-height: 100vh;
@@ -99,7 +100,7 @@ export default function ClientWorkspaceShell({ children, title, subtitle, action
     {open&&<Backdrop type="button" aria-label="Close navigation" onClick={()=>setOpen(false)}/>}
     <Side id="client-navigation" $open={open} aria-label="Client navigation">
       <div><DrawerClose type="button" aria-label="Close navigation" onClick={()=>{setOpen(false);menuRef.current?.focus()}}><FiX aria-hidden="true"/></DrawerClose><Brand><Logo light href="/" /><div className="rule" /></Brand><Nav aria-label="Project navigation">{links.map(link=><Link key={link.href} href={link.href} aria-current={pathname===link.href?"page":undefined} onClick={()=>setOpen(false)}>{link.icon}<span>{link.label}</span></Link>)}</Nav></div>
-      <Profile><span className="avatar" aria-hidden="true">{(profileName||"C").slice(0,1).toUpperCase()}</span><div><strong>{profileName||"Client account"}</strong><small>{projectTitle||"UrbanCode project portal"}</small></div></Profile>
+      <div><Profile><span className="avatar" aria-hidden="true">{(profileName||"C").slice(0,1).toUpperCase()}</span><div><strong>{profileName||"Client account"}</strong><small>{projectTitle||"UrbanCode project portal"}</small></div></Profile><button type="button" onClick={async()=>{try{if(await signOutOfWorkspace()) window.location.assign("/login")}catch{window.alert("Could not sign out. Please try again.")}}} style={{width:"100%",marginTop:16,padding:10,border:"1px solid rgba(255,255,255,.35)",borderRadius:6,background:"transparent",color:"#fff",cursor:"pointer"}}>Sign out</button></div>
     </Side>
     <Main><MobileBar><MenuButton ref={menuRef} type="button" aria-label={open?"Close navigation":"Open navigation"} aria-controls="client-navigation" aria-expanded={open} onClick={()=>setOpen(!open)}>{open?<FiX/>:<FiMenu/>}</MenuButton><strong>URBAN·CODE</strong></MobileBar><Top><div><h1>{title}</h1>{subtitle&&<p>{subtitle}</p>}</div><div className="actions">{actions}</div></Top>{children}</Main>
   </Root>;

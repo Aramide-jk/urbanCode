@@ -5,6 +5,7 @@ import styled from "styled-components";
 import { PublicNav, PublicFooter } from "@/layouts";
 import { Button } from "@/components";
 import { openWhatsApp } from "@/lib/whatsapp";
+import { savePublicEnquiry } from "@/lib/public-enquiry";
 
 const FormShell = styled.div`
   display: grid;
@@ -107,10 +108,18 @@ const FormGrid = styled.div`
 
 export default function QuoteWrapper() {
   const [prepared, setPrepared] = useState(false);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const details = new FormData(e.currentTarget);
+    setSaving(true); setError("");
+    try {
+      await savePublicEnquiry({ kind: "quotation", name: String(details.get("name")), email: String(details.get("email")), phone: String(details.get("phone")), details: {
+        location: String(details.get("location")), type: String(details.get("type")), scope: String(details.get("scope")), description: String(details.get("description") || ""),
+      } });
+    } catch (issue) { setError(issue instanceof Error ? issue.message : "Could not save your request."); setSaving(false); return; }
     openWhatsApp([
       "Hello UrbanCode, I would like to request a project quotation.",
       `Name: ${details.get("name")}`,
@@ -122,6 +131,7 @@ export default function QuoteWrapper() {
       `Project description: ${details.get("description") || "Not provided"}`,
     ].join("\n"));
     setPrepared(true);
+    setSaving(false);
   };
 
   return (
@@ -132,8 +142,8 @@ export default function QuoteWrapper() {
           <div className="eyebrow">Start a project</div>
           <h1>Request a comprehensive quotation.</h1>
           <p>
-            Share what you know about your site, spatial needs, and budget. Our directors will review the
-            information in WhatsApp. Press Send there to deliver your request to our team.
+            Share what you know about your site and spatial needs. Your request is saved for our team,
+            and you can also continue the conversation in WhatsApp.
           </p>
 
           <div className="meta">
@@ -149,7 +159,8 @@ export default function QuoteWrapper() {
           </div>
           <h2 style={{ fontSize: "24px", margin: "6px 0 16px" }}>Tell us about your project</h2>
 
-          {prepared && <p role="status" style={{ padding: "12px", background: "var(--uc-green-bg)", borderRadius: "var(--r-xs)", fontSize: "12px" }}>Your quotation request is ready in WhatsApp. Press Send there to deliver it. You can return here to edit and try again.</p>}
+          {prepared && <p role="status" style={{ padding: "12px", background: "var(--uc-green-bg)", borderRadius: "var(--r-xs)", fontSize: "12px" }}>Your quotation request was saved. You can also press Send in WhatsApp to message us directly.</p>}
+          {error && <p role="alert" style={{ color: "var(--uc-wine)", marginBottom: 12 }}>{error}</p>}
           <form onSubmit={handleSubmit}>
               <FormGrid>
                 <div className="field">
@@ -197,8 +208,8 @@ export default function QuoteWrapper() {
               </FormGrid>
 
               <div style={{ marginTop: "24px", display: "flex", gap: "12px" }}>
-                <Button variant="primary" size="md" type="submit">
-                  Continue to WhatsApp
+                <Button variant="primary" size="md" type="submit" disabled={saving}>
+                  {saving ? "Saving request…" : "Submit request & open WhatsApp"}
                 </Button>
               </div>
           </form>

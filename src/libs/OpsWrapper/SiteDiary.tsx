@@ -36,7 +36,7 @@ export default function SiteDiary() {
         <div style={{ background: "#fff", padding: "16px", border: "1px solid var(--uc-line)", borderRadius: "var(--r-xs)" }}>
           <span style={{ fontSize: "9px", textTransform: "uppercase", color: "var(--uc-grey)" }}>Masons on Site</span>
           <strong style={{ fontSize: "22px", color: "var(--uc-navy)", display: "block" }}>6 Masons</strong>
-          <span style={{ fontSize: "9px", color: "var(--uc-green)", fontWeight: 600 }}>Laying 9" perimeter blocks</span>
+          <span style={{ fontSize: "9px", color: "var(--uc-green)", fontWeight: 600 }}>Laying 9&quot; perimeter blocks</span>
         </div>
         <div style={{ background: "#fff", padding: "16px", border: "1px solid var(--uc-line)", borderRadius: "var(--r-xs)" }}>
           <span style={{ fontSize: "9px", textTransform: "uppercase", color: "var(--uc-grey)" }}>Carpenters</span>

@@ -1,10 +1,11 @@
 "use client";
 
-import type { FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import styled from "styled-components";
 import { PublicNav, PublicFooter } from "@/layouts";
 import { Button } from "@/components";
 import { openWhatsApp } from "@/lib/whatsapp";
+import { savePublicEnquiry } from "@/lib/public-enquiry";
 
 const ContactSplit = styled.div`
   display: grid;
@@ -49,9 +50,16 @@ const ContactInfoCard = styled.div`
 `;
 
 export default function ContactWrapper() {
-  const submitEnquiry = (event: FormEvent<HTMLFormElement>) => {
+  const [status, setStatus] = useState("");
+  const [saving, setSaving] = useState(false);
+  const submitEnquiry = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const details = new FormData(event.currentTarget);
+    setSaving(true); setStatus("");
+    try {
+      await savePublicEnquiry({ kind: "contact", name: String(details.get("name")), email: String(details.get("email")), phone: String(details.get("phone")), details: { message: String(details.get("message")) } });
+      setStatus("Your enquiry was saved. You can also send the message in WhatsApp.");
+    } catch (issue) { setStatus(issue instanceof Error ? issue.message : "Could not save your enquiry."); setSaving(false); return; }
     openWhatsApp([
       "Hello UrbanCode, I would like to make an enquiry.",
       `Name: ${details.get("name")}`,
@@ -59,6 +67,7 @@ export default function ContactWrapper() {
       `Email: ${details.get("email")}`,
       `Message / site location: ${details.get("message")}`,
     ].join("\n"));
+    setSaving(false);
   };
 
   return (
@@ -102,8 +111,9 @@ export default function ContactWrapper() {
         <div style={{ background: "var(--uc-cream)", padding: "36px", borderRadius: "var(--r-sm)", border: "1px solid var(--uc-line)" }}>
           <h3 style={{ fontSize: "22px", marginBottom: "12px" }}>Direct Studio Enquiry</h3>
           <p style={{ fontSize: "12px", color: "var(--uc-grey)", marginBottom: "20px" }}>
-            Complete the form to prepare your message in WhatsApp. Press Send there to deliver it to our studio.
+            Submit your enquiry to our studio. You can also continue the conversation in WhatsApp.
           </p>
+          {status && <p role="status" style={{ marginBottom: 12 }}>{status}</p>}
           <form onSubmit={submitEnquiry} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
             <div>
               <label htmlFor="contact-name" style={{ fontSize: "9px", textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--uc-navy)", fontWeight: 700, display: "block", marginBottom: "4px" }}>Your Name</label>
@@ -121,8 +131,8 @@ export default function ContactWrapper() {
               <label htmlFor="contact-message" style={{ fontSize: "9px", textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--uc-navy)", fontWeight: 700, display: "block", marginBottom: "4px" }}>Message / Site Location</label>
               <textarea id="contact-message" name="message" required placeholder="Tell us about your proposed project..." style={{ width: "100%", padding: "10px 12px", border: "1px solid var(--uc-line)", borderRadius: "4px", fontSize: "12px", minHeight: "80px" }} />
             </div>
-            <Button variant="navy" size="md" type="submit">
-              Continue to WhatsApp
+            <Button variant="navy" size="md" type="submit" disabled={saving}>
+              {saving ? "Saving enquiry…" : "Submit enquiry & open WhatsApp"}
             </Button>
           </form>
         </div>

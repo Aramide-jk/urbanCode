@@ -224,7 +224,7 @@ export default function AdminProjects() {
       {lastCreated && (
         <SuccessBanner>
           <div>
-            <b>✓ Project "{lastCreated.title}" Successfully Created!</b>
+            <b>✓ Project &quot;{lastCreated.title}&quot; Successfully Created!</b>
             <p>
               Client assigned and portal access generated:{" "}
               <code style={{ background: "#fff", padding: "2px 6px", borderRadius: "3px" }}>

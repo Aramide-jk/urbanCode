@@ -4,15 +4,8 @@ import Link from "next/link";
 import { PublicNav, PublicFooter } from "@/layouts";
 import { Button } from "@/components";
 import { FactsMatrix } from "./styled";
-import { MOCK_PROJECTS } from "@/constants/mockData";
-
-interface IDetailProps {
-  slug: string;
-}
-
-export default function DetailWrapper({ slug }: IDetailProps) {
-  const project =
-    MOCK_PROJECTS.find((p) => p.slug === slug) || MOCK_PROJECTS[0];
+type Work = {slug:string;title:string;category:string;location:string;year:number;status_label:string;services_delivered:string;description:string;hero_image:string|null;gallery_images:string[]};
+export default function DetailWrapper({ project }: {project:Work}) {
 
   return (
     <div>
@@ -21,7 +14,7 @@ export default function DetailWrapper({ slug }: IDetailProps) {
       <div
         style={{
           height: "420px",
-          backgroundImage: `url(${project.heroImage})`,
+          backgroundImage: project.hero_image ? `url(${project.hero_image})` : undefined,
           backgroundSize: "cover",
           backgroundPosition: "center",
           position: "relative",
@@ -41,15 +34,11 @@ export default function DetailWrapper({ slug }: IDetailProps) {
           </div>
           <div className="fact">
             <small>Scope</small>
-            <strong>{project.servicesDelivered}</strong>
+            <strong>{project.services_delivered}</strong>
           </div>
           <div className="fact">
             <small>Status</small>
-            <strong>{project.statusLabel}</strong>
-          </div>
-          <div className="fact">
-            <small>Floor Area</small>
-            <strong>{project.grossFloorArea || "850 m²"}</strong>
+            <strong>{project.status_label}</strong>
           </div>
         </FactsMatrix>
 
@@ -76,7 +65,7 @@ export default function DetailWrapper({ slug }: IDetailProps) {
               color: "var(--uc-navy)",
             }}
           >
-            "{project.quote || "Architecture that balances openness, privacy and northern Nigeria’s climate."}"
+            UrbanCode architecture · construction · development
           </div>
         </div>
 
@@ -84,7 +73,7 @@ export default function DetailWrapper({ slug }: IDetailProps) {
         <div style={{ marginTop: "40px" }}>
           <h3 style={{ fontSize: "20px", marginBottom: "16px" }}>Project Drawings & Construction Renders</h3>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "12px" }}>
-            {project.galleryImages.map((img, idx) => (
+            {project.gallery_images.map((img, idx) => (
               <div
                 key={idx}
                 style={{

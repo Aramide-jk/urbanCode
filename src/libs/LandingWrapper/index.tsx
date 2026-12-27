@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { PublicNav, PublicFooter } from "@/layouts";
 import { Button } from "@/components";
@@ -11,10 +12,11 @@ import {
   SelectedWorkSection,
   ProjectMosaic,
 } from "./styled";
-import { MOCK_PROJECTS } from "@/constants/mockData";
+type Work = {id:string;slug:string;title:string;category:string;location:string;hero_image:string|null;is_featured:boolean};
 
 export default function LandingWrapper() {
-  const featured = MOCK_PROJECTS.filter((p) => p.isFeaturedOnHome);
+  const [featured,setFeatured]=useState<Work[]>([]);
+  useEffect(()=>{fetch("/api/portfolio").then(r=>r.json()).then(r=>setFeatured((r.data??[]).filter((p:Work)=>p.is_featured))).catch(()=>{})},[]);
 
   return (
     <div>
@@ -87,7 +89,7 @@ export default function LandingWrapper() {
 
         <ProjectMosaic>
           {featured.map((p) => (
-            <Link key={p.id} href={`/projects/${p.slug}`} className="tile" style={{ backgroundImage: `url(${p.heroImage})` }}>
+            <Link key={p.id} href={`/projects/${p.slug}`} className="tile" style={{ backgroundImage: p.hero_image ? `url(${p.hero_image})` : undefined }}>
               <div className="caption">
                 <b>{p.title}</b>
                 <span>

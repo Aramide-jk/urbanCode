@@ -5,6 +5,7 @@ import styled from "styled-components";
 import { PublicNav, PublicFooter } from "@/layouts";
 import { Button } from "@/components";
 import { openWhatsApp } from "@/lib/whatsapp";
+import { savePublicEnquiry } from "@/lib/public-enquiry";
 
 const BookingShell = styled.div`
   display: grid;
@@ -67,8 +68,10 @@ const MeetingCard = styled.div<{ $selected: boolean }>`
 export default function BookingWrapper() {
   const [selectedFormat, setSelectedFormat] = useState("call");
   const [prepared, setPrepared] = useState(false);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
-  const requestConsultation = (event: React.FormEvent<HTMLFormElement>) => {
+  const requestConsultation = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const details = new FormData(event.currentTarget);
     const format = {
@@ -77,6 +80,12 @@ export default function BookingWrapper() {
       site: "Site Inspection",
       corporate: "Corporate Briefing",
     }[selectedFormat as "call" | "office" | "site" | "corporate"];
+    setSaving(true); setError("");
+    try {
+      await savePublicEnquiry({ kind: "consultation", name: String(details.get("name")), email: String(details.get("email") || ""), phone: String(details.get("phone")), details: {
+        format, date: String(details.get("date")), time: String(details.get("time")), message: String(details.get("message") || ""),
+      } });
+    } catch (issue) { setError(issue instanceof Error ? issue.message : "Could not save your request."); setSaving(false); return; }
     openWhatsApp([
       "Hello UrbanCode, I would like to request a consultation.",
       `Name: ${details.get("name")}`,
@@ -87,6 +96,7 @@ export default function BookingWrapper() {
       `Project details: ${details.get("message") || "Not provided"}`,
     ].join("\n"));
     setPrepared(true);
+    setSaving(false);
   };
 
   return (
@@ -98,7 +108,7 @@ export default function BookingWrapper() {
           <h1>Let’s talk through your ideas.</h1>
           <p>
             Choose the most convenient format. Our team will review your project brief and confirm your
-            consultation request with us through WhatsApp. Press Send there to deliver it.
+            consultation request. You can also send the details directly in WhatsApp.
           </p>
         </Intro>
 
@@ -108,7 +118,8 @@ export default function BookingWrapper() {
           </div>
           <h2 style={{ fontSize: "24px", margin: "6px 0 18px" }}>Choose a Meeting Format</h2>
 
-          {prepared && <p role="status" style={{ padding: "12px", background: "var(--uc-green-bg)", borderRadius: "var(--r-xs)", fontSize: "12px" }}>Your consultation request is ready in WhatsApp. Press Send there to deliver it.</p>}
+          {prepared && <p role="status" style={{ padding: "12px", background: "var(--uc-green-bg)", borderRadius: "var(--r-xs)", fontSize: "12px" }}>Your consultation request was saved. You can also press Send in WhatsApp to message us directly.</p>}
+          {error && <p role="alert" style={{ color: "var(--uc-wine)", marginBottom: 12 }}>{error}</p>}
           <form onSubmit={requestConsultation}>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "20px" }}>
                 <MeetingCard $selected={selectedFormat === "call"} onClick={() => setSelectedFormat("call")}>
@@ -146,6 +157,10 @@ export default function BookingWrapper() {
                   <input id="booking-phone" name="phone" type="tel" required autoComplete="tel" placeholder="0800 000 0000" style={{ width: "100%", padding: "10px", border: "1px solid var(--uc-line)", borderRadius: "4px", fontSize: "12px" }} />
                 </div>
                 <div>
+                  <label htmlFor="booking-email" style={{ fontSize: "9px", textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--uc-navy)", fontWeight: 700, display: "block", marginBottom: "4px" }}>Email Address</label>
+                  <input id="booking-email" name="email" type="email" autoComplete="email" placeholder="name@email.com" style={{ width: "100%", padding: "10px", border: "1px solid var(--uc-line)", borderRadius: "4px", fontSize: "12px" }} />
+                </div>
+                <div>
                   <label htmlFor="booking-date" style={{ fontSize: "9px", textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--uc-navy)", fontWeight: 700, display: "block", marginBottom: "4px" }}>Preferred Date</label>
                   <input id="booking-date" name="date" type="date" required style={{ width: "100%", padding: "10px", border: "1px solid var(--uc-line)", borderRadius: "4px", fontSize: "12px" }} />
                 </div>
@@ -163,8 +178,8 @@ export default function BookingWrapper() {
               </div>
 
               <div style={{ marginTop: "20px" }}>
-                <Button variant="primary" size="md" type="submit">
-                  Continue to WhatsApp
+                <Button variant="primary" size="md" type="submit" disabled={saving}>
+                  {saving ? "Saving request…" : "Submit request & open WhatsApp"}
                 </Button>
               </div>
           </form>

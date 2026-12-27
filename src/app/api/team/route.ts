@@ -74,8 +74,9 @@ export async function POST(request: Request) {
     });
     if (error) return mapDatabaseError(error);
     const link = new URL("/invite", request.url);
+    link.searchParams.set("email", action.email.toLowerCase());
     link.hash = `token=${encodeURIComponent(data.token)}`;
-    return noStoreJson({ data: { id: data.id, link: link.toString(), expiresAt: data.expires_at } }, { status: 201 });
+    return noStoreJson({ data: { id: data.id, link: link.toString(), expiresAt: data.expires_at, delivery: "manual" } }, { status: 201 });
   }
   if (action.action === "revoke_invitation") {
     const { data, error } = await auth.context.supabase.rpc("revoke_team_invitation", { _invitation_id: action.invitationId });

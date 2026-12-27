@@ -177,7 +177,7 @@ export default function TeamPermissions() {
           <Pill tone="wine">CEO Authority</Pill>
         </div>
         <p style={{ fontSize: "11px", color: "var(--uc-grey)", marginTop: "2px" }}>
-          You can grant single duties or check "Grant All Permissions" if this staff member oversees multiple scopes.
+          You can grant single duties or check &quot;Grant All Permissions&quot; if this staff member oversees multiple scopes.
         </p>
 
         <form onSubmit={handleInvite}>

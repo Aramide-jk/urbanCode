@@ -69,7 +69,7 @@ export default function ApprovalGate() {
     >
       <div style={{ marginBottom: "20px" }}>
         <p style={{ fontSize: "12px", color: "var(--uc-grey)" }}>
-          Showing raw site uploads queued for CEO review. Click <strong>"Approve for Client"</strong> to make the update visible to the client on their dashboard and gallery feed.
+          Showing raw site uploads queued for CEO review. Click <strong>&quot;Approve for Client&quot;</strong> to make the update visible to the client on their dashboard and gallery feed.
         </p>
       </div>
 

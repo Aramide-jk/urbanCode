@@ -9,6 +9,7 @@ import ProjectMilestonesManager from "./ProjectMilestonesManager";
 
 type Project = { id:string; title:string; project_type:string|null; category:string; location:string; status:string; completion_percentage:number; contract_ref:string; client_id:string|null };
 type Client = { id:string; name:string; client_type:string; archived_at:string|null };
+type PublicEnquiry = { id:string; kind:string; name:string; email:string|null; phone:string; details:Record<string,string>; created_at:string };
 const types = ["architecture_only","construction_only","design_and_build","urban_code_development"] as const;
 const categories = ["Residential","Commercial","Healthcare","Estate","Renovation","Interiors"] as const;
 const label = (value:string) => value.replaceAll("_"," ").replace(/\b\w/g,(letter)=>letter.toUpperCase());
@@ -27,6 +28,7 @@ const Layout = styled.div`
 export default function ProjectsConnected(){
   const [projects,setProjects]=useState<Project[]>([]);
   const [clients,setClients]=useState<Client[]>([]);
+  const [publicEnquiries,setPublicEnquiries]=useState<PublicEnquiry[]>([]);
   const [role,setRole]=useState("super_admin");
   const [loading,setLoading]=useState(true);
   const [busy,setBusy]=useState(false);
@@ -50,10 +52,11 @@ export default function ProjectsConnected(){
   const load=useCallback(async()=>{
     setLoading(true);
     try{
-      const [projectsResponse,clientsResponse,meResponse]=await Promise.all([fetch("/api/projects",{cache:"no-store"}),fetch("/api/clients",{cache:"no-store"}),fetch("/api/auth/me",{cache:"no-store"})]);
-      const [projectsResult,clientsResult,meResult]=await Promise.all([projectsResponse.json(),clientsResponse.json(),meResponse.json()]);
+      const [projectsResponse,clientsResponse,meResponse,enquiriesResponse]=await Promise.all([fetch("/api/projects",{cache:"no-store"}),fetch("/api/clients",{cache:"no-store"}),fetch("/api/auth/me",{cache:"no-store"}),fetch("/api/inquiries?source=public",{cache:"no-store"})]);
+      const [projectsResult,clientsResult,meResult,enquiriesResult]=await Promise.all([projectsResponse.json(),clientsResponse.json(),meResponse.json(),enquiriesResponse.json()]);
       if(!projectsResponse.ok||!clientsResponse.ok||!meResponse.ok)throw new Error(projectsResult.error?.message||clientsResult.error?.message||meResult.error?.message||"Could not load projects.");
       setProjects(projectsResult.data||[]);setClients((clientsResult.data||[]).filter((client:Client)=>!client.archived_at));
+      if(enquiriesResponse.ok)setPublicEnquiries(enquiriesResult.data||[]);
       setRole(meResult.data?.memberships?.[0]?.role||"project_manager");
     }catch(error){setMessage(error instanceof Error?error.message:"Could not load projects.")}
     finally{setLoading(false)}
@@ -112,6 +115,18 @@ export default function ProjectsConnected(){
       <Card><h2>Project registry</h2><p>{loading?"Loading projects…":`${projects.length} registered projects`}</p>
         {!loading&&projects.length===0&&<p>No projects registered yet.</p>}
         {projects.map(project=><div className="row" key={project.id}><div><strong>{project.title}</strong><small>{project.contract_ref} · {project.location} · {label(project.project_type||"Unclassified")}</small><small>{project.client_id ? `Client: ${clients.find(client=>client.id===project.client_id)?.name||"Registered client"} · `:""}{project.category} · {label(project.status)} · {project.completion_percentage||0}% verified progress</small></div><Button type="button" variant="outline" size="sm" onClick={()=>setTimelineProjectId(project.id)} aria-label={`Manage ${project.title} timeline`}>Timeline</Button></div>)}
+      </Card>
+      <Card style={{ gridColumn: "1 / -1" }}>
+        <h2>Website enquiries</h2>
+        <p>Latest 100 contact, quotation, and consultation requests submitted through the public website.</p>
+        {!loading && publicEnquiries.length === 0 && <p>No website enquiries received yet.</p>}
+        {publicEnquiries.map(item => <div className="row" key={item.id}>
+          <div>
+            <strong>{label(item.kind)} · {item.name}</strong>
+            <small>{new Date(item.created_at).toLocaleString("en-NG")} · {item.phone} · {item.email || "No email supplied"}</small>
+            {Object.entries(item.details).map(([key,value]) => <small key={key}>{label(key)}: {value}</small>)}
+          </div>
+        </div>)}
       </Card>
       {timelineProjectId&&<ProjectMilestonesManager key={timelineProjectId} projectId={timelineProjectId} projectTitle={projects.find(project=>project.id===timelineProjectId)?.title||"Project"} onClose={()=>setTimelineProjectId("")}/>}
     </Layout>

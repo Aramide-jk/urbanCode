@@ -106,7 +106,7 @@ export default function AboutWrapper() {
           <p style={{ fontSize: "13px", lineHeight: 1.8, color: "var(--uc-grey)" }}>
             Our multidisciplinary practice brings architects, builders, project managers, and
             specialist engineers together under one roof. We design specifically for northern and
-            central Nigeria's climate and topography, while applying world-class technical precision.
+            central Nigeria&apos;s climate and topography, while applying world-class technical precision.
           </p>
           <div style={{ marginTop: "24px" }}>
             <Link href="/request-a-quote">

@@ -117,7 +117,7 @@ export default function InviteWrapper() {
               Welcome, {clientProject.clientName || "Valued Client"}
             </h2>
             <p style={{ fontSize: "12px", color: "var(--uc-ink)", lineHeight: "1.6", marginBottom: "20px" }}>
-              UrbanCode has granted you private client access to monitor your project's live construction progress, review certified site photos, access architectural documents, and communicate with the project team.
+              UrbanCode has granted you private client access to monitor your project&apos;s live construction progress, review certified site photos, access architectural documents, and communicate with the project team.
             </p>
 
             <div style={{ background: "#f8fafc", padding: "16px", borderRadius: "var(--r-xs)", border: "1px solid #e2e8f0", marginBottom: "24px" }}>

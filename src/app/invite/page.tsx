@@ -7,6 +7,7 @@ import { Button, Logo } from "@/components";
 import { createClient } from "@/lib/supabase/client";
 import { getRoleHome } from "@/lib/auth/roles";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { signOutOfWorkspace } from "@/lib/auth/signout";
 
 const Page = styled.main`
   min-height:100vh;display:grid;place-items:center;background:var(--uc-navy);padding:24px;
@@ -28,6 +29,7 @@ export default function InvitePage() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [signedInEmail, setSignedInEmail] = useState<string | null>(null);
+  const [invitedEmail, setInvitedEmail] = useState("");
 
   const claim = async (inviteToken: string) => {
     const response = await fetch("/api/invitations/claim", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: inviteToken }) });
@@ -39,6 +41,9 @@ export default function InvitePage() {
   };
 
   useEffect(() => {
+    const targetEmail = new URLSearchParams(window.location.search).get("email") || "";
+    setInvitedEmail(targetEmail);
+    setEmail(targetEmail);
     const value = new URLSearchParams(window.location.hash.slice(1)).get("token") || "";
     if (!/^[0-9a-f]{64}$/.test(value)) { setMessage("This invitation link is invalid or incomplete."); return; }
     setToken(value);
@@ -52,6 +57,7 @@ export default function InvitePage() {
 
   const continueSignedIn = async () => {
     if (!token) return;
+    if (invitedEmail && signedInEmail?.toLowerCase() !== invitedEmail.toLowerCase()) { setMessage(`This invitation is for ${invitedEmail}. Sign out and use that account.`); return; }
     setBusy(true); setMessage("");
     try { await claim(token); }
     catch (error) { setMessage(error instanceof Error ? error.message : "Could not accept this invitation."); }
@@ -62,6 +68,7 @@ export default function InvitePage() {
     event.preventDefault(); if (!token || !isSupabaseConfigured()) return;
     setBusy(true); setMessage("");
     try {
+      if (invitedEmail && email.trim().toLowerCase() !== invitedEmail.toLowerCase()) throw new Error(`Use the invited email address: ${invitedEmail}.`);
       const supabase = createClient();
       if (mode === "create_account") {
         const { data, error } = await supabase.auth.signUp({ email: email.trim(), password, options: { data: { full_name: name.trim() } } });
@@ -78,9 +85,11 @@ export default function InvitePage() {
 
   return <Page><div className="card"><Logo /><h1>Join UrbanCode</h1><p>Use the email address that received this invitation. Your project access begins after your account is verified.</p>
     {message && <div className="message" role="status">{message}</div>}
+    {token && invitedEmail && <p>Invitation for <strong>{invitedEmail}</strong>.</p>}
     {token && signedInEmail && <div className="message" style={{ background: "#edf2f4", color: "var(--uc-navy)" }}>
-      Signed in as <strong>{signedInEmail}</strong>. Continue only if this is the email that received the invitation.
-      <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void continueSignedIn()} style={{ display: "block", marginTop: 12 }}>Continue as {signedInEmail}</Button>
+      Signed in as <strong>{signedInEmail}</strong>. {invitedEmail && signedInEmail.toLowerCase() !== invitedEmail.toLowerCase() ? `Sign out and use ${invitedEmail} to accept this invitation.` : "Continue with this account to accept the invitation."}
+      {(!invitedEmail || signedInEmail.toLowerCase() === invitedEmail.toLowerCase()) && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void continueSignedIn()} style={{ display: "block", marginTop: 12 }}>Continue as {signedInEmail}</Button>}
+      {invitedEmail && signedInEmail.toLowerCase() !== invitedEmail.toLowerCase() && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={async () => { try { if (await signOutOfWorkspace()) setSignedInEmail(null); } catch { setMessage("Could not sign out. Try again."); } }} style={{ display: "block", marginTop: 12 }}>Sign out of this account</Button>}
     </div>}
     {token && <form onSubmit={submit}>
       {mode === "create_account" && <><label htmlFor="invite-name">Full name</label><input id="invite-name" value={name} onChange={(event) => setName(event.target.value)} required maxLength={120} /></>}

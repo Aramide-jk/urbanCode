@@ -45,12 +45,15 @@ export async function GET() {
     return noStoreJson({ data: data ?? [] });
   }
 
-  const { data, error } = await auth.context.supabase
-    .from("projects")
-    .select("*")
+  if (["super_admin", "project_manager"].includes(auth.context.membership.role)) {
+    const { data, error } = await auth.context.supabase.rpc("management_project_rows", { _project_id: null });
+    if (error) return mapDatabaseError(error);
+    return noStoreJson({ data: data ?? [] });
+  }
+  const { data, error } = await auth.context.supabase.from("projects")
+    .select("id,organization_id,code,title,category,location,year,status,status_label,services_delivered,description,current_phase,completion_percentage,planned_start,target_completion,project_type,client_id,created_at,updated_at")
     .eq("organization_id", auth.context.membership.organization_id)
-    .is("archived_at", null)
-    .order("created_at", { ascending: false });
+    .is("archived_at", null).order("created_at", { ascending: false });
 
   if (error) return mapDatabaseError(error);
   return noStoreJson({ data: data ?? [] });
@@ -83,6 +86,7 @@ export async function POST(request: Request) {
     return apiError(400, "INVALID_DATES", "Target completion must be on or after the planned start.");
   }
   const insertData = {
+    id: crypto.randomUUID(),
     organization_id: auth.context.membership.organization_id,
     created_by: auth.context.membership.id,
     title: values.title,
@@ -102,10 +106,10 @@ export async function POST(request: Request) {
 
   const { data, error } = await auth.context.supabase
     .from("projects")
-    .insert(insertData)
-    .select("*")
-    .single();
+    .insert(insertData);
 
   if (error) return mapDatabaseError(error);
-  return noStoreJson({ data }, { status: 201 });
+  const created = await auth.context.supabase.rpc("management_project_rows", { _project_id: insertData.id });
+  if (created.error) return mapDatabaseError(created.error);
+  return noStoreJson({ data: created.data?.[0] ?? { id: insertData.id } }, { status: 201 });
 }

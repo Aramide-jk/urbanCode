@@ -82,6 +82,19 @@ function requestResult<T>(request: IDBRequest<T>): Promise<T> {
   });
 }
 
+export async function countUnsyncedWork(userId: string): Promise<number> {
+  const db = await openDatabase();
+  try {
+    const tx = db.transaction([REPORTS, MATERIAL_REQUESTS], "readonly");
+    const [reports, requests] = await Promise.all([
+      requestResult(tx.objectStore(REPORTS).getAll()) as Promise<OfflineReport[]>,
+      requestResult(tx.objectStore(MATERIAL_REQUESTS).getAll()) as Promise<OfflineMaterialRequest[]>,
+    ]);
+    return reports.filter((item) => item.userId === userId && item.syncStatus !== "synced").length
+      + requests.filter((item) => item.userId === userId && !["synced", "submitted"].includes(item.status)).length;
+  } finally { db.close(); }
+}
+
 export async function getOfflineReport(userId: string, projectId: string, reportDate: string) {
   const db = await openDatabase();
   try {
