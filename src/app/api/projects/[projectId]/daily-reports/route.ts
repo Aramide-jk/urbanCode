@@ -55,12 +55,55 @@ export async function GET(_request: Request, { params }: RouteContext) {
   }
   if (auth.context.membership.role === "consultant") return noStoreJson({ data: [] });
 
-  const { data, error } = await auth.context.supabase
+  const searchParams = new URL(_request.url).searchParams;
+  const reportId = searchParams.get("reportId");
+  if (reportId) {
+    const validId = uuidSchema.safeParse(reportId);
+    if (!validId.success) return apiError(400, "INVALID_REPORT_ID", "The report ID must be a valid UUID.");
+    const { data, error } = await auth.context.supabase
+      .from("daily_reports")
+      .select("*, daily_report_workforce(*), daily_report_photos(*), daily_report_materials(*, material_catalog(name, unit))")
+      .eq("project_id", parsedId.data)
+      .eq("id", validId.data)
+      .maybeSingle();
+    if (error) return mapDatabaseError(error);
+    return noStoreJson({ data });
+  }
+
+  const reportDate = searchParams.get("reportDate");
+  const mineOnly = searchParams.get("view") === "mine";
+  if (reportDate) {
+    const validDate = isoDateSchema.safeParse(reportDate);
+    if (!validDate.success) return apiError(400, "INVALID_REPORT_DATE", "Choose a valid report date.");
+    const { data, error } = await auth.context.supabase
+      .from("daily_reports")
+      .select("*, daily_report_workforce(*), daily_report_photos(*), daily_report_materials(*, material_catalog(name, unit))")
+      .eq("project_id", parsedId.data)
+      .eq("author_membership_id", auth.context.membership.id)
+      .eq("report_date", validDate.data)
+      .is("correction_of", null)
+      .maybeSingle();
+    if (error) return mapDatabaseError(error);
+    if (!data) return noStoreJson({ data: null });
+    const { data: review, error: reviewError } = await auth.context.supabase
+      .from("report_approvals")
+      .select("decision, comments, created_at")
+      .eq("report_id", data.id)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (reviewError) return mapDatabaseError(reviewError);
+    return noStoreJson({ data: { ...data, latest_review: review ?? null } });
+  }
+
+  let query = auth.context.supabase
     .from("daily_reports")
     .select("*, daily_report_workforce(*), daily_report_photos(*), daily_report_materials(*, material_catalog(name, unit))")
     .eq("project_id", parsedId.data)
     .order("report_date", { ascending: false })
     .order("created_at", { ascending: false });
+  if (mineOnly) query = query.eq("author_membership_id", auth.context.membership.id);
+  const { data, error } = await query;
 
   if (error) return mapDatabaseError(error);
   return noStoreJson({ data: data ?? [] });

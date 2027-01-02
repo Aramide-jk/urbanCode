@@ -39,6 +39,9 @@ export function allowedRolesForPath(pathname: string): string[] | null {
   if (pathname.startsWith("/ops/issues")) {
     return ["super_admin", "project_manager", "site_manager", "site_engineer"];
   }
+  if (pathname.startsWith("/ops/artisans")) {
+    return ["super_admin", "project_manager", "site_manager", "site_engineer"];
+  }
   if (pathname.startsWith("/ops")) return ["super_admin", "project_manager"];
   return null;
 }

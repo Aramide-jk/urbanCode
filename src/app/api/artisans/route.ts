@@ -18,10 +18,15 @@ const schema=z.discriminatedUnion("action",[
 
 export async function GET(request:Request){
   const auth=await getAuthenticatedContext();if("response" in auth)return auth.response;
-  if(!["super_admin","project_manager","site_manager","site_engineer"].includes(auth.context.membership.role))
-    return apiError(403,"FORBIDDEN","You do not have artisan access.");
   const projectId=new URL(request.url).searchParams.get("projectId");
   if(!projectId||!uuid.safeParse(projectId).success)return apiError(400,"INVALID_PROJECT_ID","Choose a valid project.");
+  if(!["super_admin","project_manager","site_manager","site_engineer"].includes(auth.context.membership.role)){
+    if(["client","consultant"].includes(auth.context.membership.role))
+      return apiError(403,"FORBIDDEN","You do not have artisan access.");
+    const access=await auth.context.supabase.rpc("has_project_role",{_project_id:projectId,_roles:["site_manager","site_engineer"]});
+    if(access.error)return mapDatabaseError(access.error);
+    if(!access.data)return apiError(403,"FORBIDDEN","You do not have artisan access.");
+  }
   const {data:artisans,error:artisanError}=await auth.context.supabase.from("project_artisans").select("*").eq("project_id",projectId).order("full_name");
   if(artisanError)return mapDatabaseError(artisanError);
   const {data:work,error:workError}=await auth.context.supabase.from("artisan_work_entries").select("*").eq("project_id",projectId).order("work_date",{ascending:false}).limit(1000);
@@ -43,8 +48,16 @@ export async function POST(request:Request){
   const value=parsed.data;
   if(value.action!=="work"&&!["super_admin","project_manager"].includes(auth.context.membership.role))
     return apiError(403,"FORBIDDEN","Only project leadership can manage artisans, verify wages, and record payments.");
-  if(value.action==="work"&&!["super_admin","project_manager","site_manager","site_engineer"].includes(auth.context.membership.role))
-    return apiError(403,"FORBIDDEN","Only assigned site staff can record artisan work.");
+  if(value.action==="work"&&!["super_admin","project_manager","site_manager","site_engineer"].includes(auth.context.membership.role)){
+    if(["client","consultant"].includes(auth.context.membership.role))
+      return apiError(403,"FORBIDDEN","Only assigned site staff can record artisan work.");
+    const artisan=await auth.context.supabase.from("project_artisans").select("project_id").eq("id",value.artisanId).maybeSingle();
+    if(artisan.error)return mapDatabaseError(artisan.error);
+    if(!artisan.data)return apiError(404,"ARTISAN_NOT_FOUND","This artisan was not found on an accessible project.");
+    const access=await auth.context.supabase.rpc("has_project_role",{_project_id:artisan.data.project_id,_roles:["site_manager","site_engineer"]});
+    if(access.error)return mapDatabaseError(access.error);
+    if(!access.data)return apiError(403,"FORBIDDEN","Only assigned site staff can record artisan work.");
+  }
   if(value.action==="cash"&&(value.cashKind==="reversal"?!value.reversesEntryId:Boolean(value.reversesEntryId)))
     return apiError(400,"INVALID_REVERSAL","A reversal must reference the original payment or advance.");
   const result=value.action==="add"

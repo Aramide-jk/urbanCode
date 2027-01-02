@@ -11,11 +11,13 @@ create table if not exists public.portfolio_projects (
   description text not null default '',
   hero_image text,
   gallery_images text[] not null default '{}',
+  pending_image_removals text[] not null default '{}',
   is_featured boolean not null default false,
   is_published boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+alter table public.portfolio_projects add column if not exists pending_image_removals text[] not null default '{}';
 create index if not exists portfolio_published_idx on public.portfolio_projects(is_published,is_featured,created_at desc);
 alter table public.portfolio_projects enable row level security;
 create policy portfolio_public_read on public.portfolio_projects for select to anon, authenticated using (is_published);
@@ -32,15 +34,18 @@ create policy portfolio_images_public_read on storage.objects for select to anon
 create policy portfolio_images_admin_insert on storage.objects for insert to authenticated with check (
   bucket_id in ('portfolio-drafts','portfolio-images') and exists (
     select 1 from public.organization_memberships m where m.user_id=auth.uid() and m.status='active' and m.role in ('super_admin','project_manager')
+      and storage.objects.name like m.organization_id::text || '/%'
   )
 );
 create policy portfolio_drafts_admin_read on storage.objects for select to authenticated using (
   bucket_id='portfolio-drafts' and exists (
     select 1 from public.organization_memberships m where m.user_id=auth.uid() and m.status='active' and m.role in ('super_admin','project_manager')
+      and storage.objects.name like m.organization_id::text || '/%'
   )
 );
 create policy portfolio_images_admin_delete on storage.objects for delete to authenticated using (
   bucket_id='portfolio-images' and exists (
     select 1 from public.organization_memberships m where m.user_id=auth.uid() and m.status='active' and m.role in ('super_admin','project_manager')
+      and storage.objects.name like m.organization_id::text || '/%'
   )
 );

@@ -1,4 +1,5 @@
 import { apiError, getAuthenticatedContext, mapDatabaseError, noStoreJson } from "@/lib/auth/server";
+import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 
 export const dynamic = "force-dynamic";
 
@@ -6,6 +7,24 @@ const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
 const MAX_MULTIPART_BYTES = MAX_PHOTO_BYTES + 64 * 1024;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+
+function createSitePhotoStorageClient() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) return null;
+  return createSupabaseClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    ...(key.startsWith("sb_secret_") ? {
+      global: {
+        fetch: (input: RequestInfo | URL, init?: RequestInit) => {
+          const headers = new Headers(init?.headers);
+          headers.delete("Authorization");
+          return fetch(input, { ...init, headers });
+        },
+      },
+    } : {}),
+  });
+}
 
 type RouteContext = { params: Promise<{ projectId: string; reportId: string }> };
 
@@ -34,8 +53,21 @@ export async function GET(request: Request, { params }: RouteContext) {
   if (!photo || (auth.context.membership.role === "client" && photo.visibility_status !== "approved")) {
     return apiError(404, "PHOTO_NOT_FOUND", "This photograph is unavailable.");
   }
-  const { data, error } = await auth.context.supabase.storage.from("site-photos").createSignedUrl(photo.storage_path, 60);
-  if (error || !data?.signedUrl) return apiError(404, "PHOTO_UNAVAILABLE", "The photograph is unavailable right now.");
+  const serviceStorage = createSitePhotoStorageClient();
+  const storage = serviceStorage ?? auth.context.supabase;
+  const { data, error } = await storage.storage.from("site-photos").createSignedUrl(photo.storage_path, 60);
+  if (error || !data?.signedUrl) {
+    console.error("Site photo signed URL failed", {
+      code: error && "code" in error ? error.code : undefined,
+      status: error && "statusCode" in error ? error.statusCode : undefined,
+      message: error?.message ?? "Storage returned no signed URL",
+      reportId,
+      photoId,
+      storagePath: photo.storage_path,
+      usedServiceStorageClient: Boolean(serviceStorage),
+    });
+    return apiError(404, "PHOTO_UNAVAILABLE", "The photograph is unavailable right now.");
+  }
   return noStoreJson({ data: { photoId: photo.id, fileName: photo.file_name, url: data.signedUrl, expiresInSeconds: 60 } });
 }
 
@@ -92,10 +124,11 @@ export async function POST(request: Request, { params }: RouteContext) {
   if (formKeys.length !== 2 || !formKeys.includes("file") || !formKeys.includes("photoId")) {
     return apiError(400, "INVALID_MULTIPART_FIELDS", "The upload needs one file and one stable photoId.");
   }
-  const photoId = formData.get("photoId");
-  if (typeof photoId !== "string" || !UUID_PATTERN.test(photoId)) {
+  const submittedPhotoId = formData.get("photoId");
+  if (typeof submittedPhotoId !== "string" || !UUID_PATTERN.test(submittedPhotoId)) {
     return apiError(400, "INVALID_PHOTO_ID", "The photoId must be a UUID saved with the local photo draft.");
   }
+  const photoId = submittedPhotoId.toLowerCase();
   const uploadedValue = formData.get("file");
   if (!(uploadedValue instanceof File)) {
     return apiError(400, "PHOTO_REQUIRED", "Choose one image file to upload.");
@@ -113,6 +146,17 @@ export async function POST(request: Request, { params }: RouteContext) {
   }
 
   const supabase = auth.context.supabase;
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) return apiError(503, "AUTH_SERVICE_UNAVAILABLE", "UrbanCode could not verify your access right now. Please try again.");
+  if (!sessionData.session || sessionData.session.user.id !== auth.context.user.id) {
+    return apiError(401, "UNAUTHENTICATED", "Sign in again before uploading this photo.");
+  }
+
+  // Upload with the verified user's Supabase client. Storage policies and the
+  // object trigger need auth.uid() to bind the object to its report author.
+  // The service client is reserved for signed download URLs in GET.
+  const storage = supabase;
+
   const { data: report, error: reportError } = await supabase
     .from("daily_reports")
     .select("id, project_id, author_membership_id, status")
@@ -160,15 +204,37 @@ export async function POST(request: Request, { params }: RouteContext) {
   }
 
   if (!createdMetadata) {
-    if (await objectExists(supabase, storagePath)) return noStoreJson({ data: photo });
+    if (await objectExists(storage, storagePath)) return noStoreJson({ data: photo });
   }
 
-  const { error: uploadError } = await supabase.storage
+  const { error: uploadError } = await storage.storage
     .from("site-photos")
-    .upload(storagePath, uploadedValue, { contentType: actualType, upsert: false });
+    .upload(storagePath, uploadedValue, {
+      contentType: actualType,
+      upsert: false,
+    });
 
   if (uploadError) {
-    if (await objectExists(supabase, storagePath)) return noStoreJson({ data: photo });
+    console.error("Site photo Storage upload failed", {
+      code: "code" in uploadError ? uploadError.code : uploadError.name,
+      status: uploadError.status,
+      message: uploadError.message,
+      reportId,
+      photoId,
+      storagePath,
+    });
+    if ("code" in uploadError && uploadError.code === "AccessDenied") {
+      if (createdMetadata) {
+        const { error: cleanupError } = await supabase.from("daily_report_photos")
+          .delete().eq("id", photoId).eq("report_id", reportId);
+        if (cleanupError) return apiError(503, "PHOTO_UPLOAD_CLEANUP_PENDING", "The photo could not be uploaded. Its draft entry remains for a retry.");
+      }
+      if (uploadError.message.includes("A valid assigned draft photo is required")) {
+        return apiError(503, "PHOTO_STORAGE_PATH_REJECTED", "Supabase Storage rejected this report/photo path. Your photo is safe on this device; check the live site-photo Storage guard and policies before retrying.");
+      }
+      return apiError(403, "PHOTO_UPLOAD_NOT_AUTHORIZED", "The photo is not authorized for this draft report. Confirm your project assignment and retry.");
+    }
+    if (await objectExists(storage, storagePath)) return noStoreJson({ data: photo });
     if (createdMetadata) {
       const { error: cleanupError } = await supabase.from("daily_report_photos")
         .delete().eq("id", photoId).eq("report_id", reportId);

@@ -6,7 +6,6 @@ import styled from "styled-components";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Logo, Pill } from "@/components";
 import { LuMenu, LuX } from "react-icons/lu";
-import { useApp } from "@/hooks/Context/AppContext";
 import { signOutOfWorkspace } from "@/lib/auth/signout";
 
 interface ISidebarLink {
@@ -220,9 +219,28 @@ export default function WorkspaceShell({
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const mobileMenuRef = useRef<HTMLButtonElement>(null);
-  const { approvals } = useApp();
-  const pendingCount = approvals.filter((item) => item.status === "pending").length;
+  const [pendingCount, setPendingCount] = useState(0);
   const executive = ["executive ceo", "super admin"].includes(roleTitle.toLowerCase());
+  useEffect(() => {
+    if (!executive) return;
+    let active = true;
+    const refresh = async () => {
+      try {
+        const response = await fetch("/api/projects?view=approval_count", { cache: "no-store" });
+        if (!response.ok) throw new Error("Approval count unavailable");
+        const result = await response.json() as { data?: { count?: number } };
+        if (active) setPendingCount(Math.max(0, Number(result.data?.count ?? 0)));
+      } catch { if (active) setPendingCount(0); }
+    };
+    void refresh();
+    window.addEventListener("focus", refresh);
+    window.addEventListener("urbancode:approvals-changed", refresh);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("urbancode:approvals-changed", refresh);
+    };
+  }, [executive, pathname]);
   useEffect(() => { setMobileOpen(false); }, [pathname]);
   useEffect(() => {
     if (!mobileOpen) return;

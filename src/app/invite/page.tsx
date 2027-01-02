@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import styled from "styled-components";
 import { Button, Logo } from "@/components";
 import { createClient } from "@/lib/supabase/client";
@@ -20,7 +19,6 @@ const Page = styled.main`
 `;
 
 export default function InvitePage() {
-  const router = useRouter();
   const [token, setToken] = useState("");
   const [mode, setMode] = useState<"sign_in" | "create_account">("sign_in");
   const [name, setName] = useState("");
@@ -29,15 +27,34 @@ export default function InvitePage() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [signedInEmail, setSignedInEmail] = useState<string | null>(null);
+  const [checkingAccount, setCheckingAccount] = useState(true);
   const [invitedEmail, setInvitedEmail] = useState("");
+  const wrongAccount = Boolean(invitedEmail && signedInEmail && signedInEmail.toLowerCase() !== invitedEmail.toLowerCase());
+
+  const openWorkspace = (role: string) => {
+    window.history.replaceState(null, "", "/invite");
+    window.location.replace(getRoleHome(role) || "/login");
+  };
+
+  const openExistingAccess = async () => {
+    const response = await fetch("/api/auth/me", { cache: "no-store" });
+    if (!response.ok) return false;
+    const result = await response.json() as { data?: { email?: string; memberships?: Array<{ role: string }> } };
+    if (result.data?.email?.toLowerCase() !== invitedEmail.toLowerCase()) return false;
+    const role = result.data.memberships?.find((item) => getRoleHome(item.role))?.role;
+    if (!role) return false;
+    openWorkspace(role);
+    return true;
+  };
 
   const claim = async (inviteToken: string) => {
     const response = await fetch("/api/invitations/claim", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: inviteToken }) });
     const result = await response.json();
-    if (!response.ok) throw new Error(result.error?.message || "The invitation could not be accepted.");
-    window.history.replaceState(null, "", "/invite");
-    router.replace(getRoleHome(result.data.role) || "/login");
-    router.refresh();
+    if (!response.ok) {
+      if (await openExistingAccess()) return;
+      throw new Error(result.error?.message || "The invitation could not be accepted.");
+    }
+    openWorkspace(result.data.role);
   };
 
   useEffect(() => {
@@ -45,12 +62,15 @@ export default function InvitePage() {
     setInvitedEmail(targetEmail);
     setEmail(targetEmail);
     const value = new URLSearchParams(window.location.hash.slice(1)).get("token") || "";
-    if (!/^[0-9a-f]{64}$/.test(value)) { setMessage("This invitation link is invalid or incomplete."); return; }
+    if (!/^[0-9a-f]{64}$/.test(value)) { setMessage("This invitation link is invalid or incomplete."); setCheckingAccount(false); return; }
     setToken(value);
-    if (!isSupabaseConfigured()) { setMessage("The UrbanCode data service is not configured yet."); return; }
+    if (!isSupabaseConfigured()) { setMessage("The UrbanCode data service is not configured yet."); setCheckingAccount(false); return; }
     const check = async () => {
-      const { data } = await createClient().auth.getUser();
-      setSignedInEmail(data.user?.email || null);
+      try {
+        const { data } = await createClient().auth.getUser();
+        setSignedInEmail(data.user?.email || null);
+      } catch { setMessage("Could not check the signed-in account. Refresh and try again."); }
+      finally { setCheckingAccount(false); }
     };
     void check();
   }, []);
@@ -66,6 +86,7 @@ export default function InvitePage() {
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault(); if (!token || !isSupabaseConfigured()) return;
+    if (wrongAccount) { setMessage(`Sign out of ${signedInEmail} before signing in as ${invitedEmail}.`); return; }
     setBusy(true); setMessage("");
     try {
       if (invitedEmail && email.trim().toLowerCase() !== invitedEmail.toLowerCase()) throw new Error(`Use the invited email address: ${invitedEmail}.`);
@@ -75,8 +96,10 @@ export default function InvitePage() {
         if (error) throw new Error(error.message);
         if (!data.session) { setMessage("Check your email to verify the account, then return to this invitation link and sign in."); return; }
       } else {
-        const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+        const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (error) throw new Error("Could not sign in. Check your email and password.");
+        if (data.user?.email?.toLowerCase() !== invitedEmail.toLowerCase()) throw new Error(`Sign in as ${invitedEmail} to accept this invitation.`);
+        setSignedInEmail(data.user.email);
       }
       await claim(token);
     } catch (error) { setMessage(error instanceof Error ? error.message : "Could not accept this invitation."); }
@@ -91,12 +114,13 @@ export default function InvitePage() {
       {(!invitedEmail || signedInEmail.toLowerCase() === invitedEmail.toLowerCase()) && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void continueSignedIn()} style={{ display: "block", marginTop: 12 }}>Continue as {signedInEmail}</Button>}
       {invitedEmail && signedInEmail.toLowerCase() !== invitedEmail.toLowerCase() && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={async () => { try { if (await signOutOfWorkspace()) setSignedInEmail(null); } catch { setMessage("Could not sign out. Try again."); } }} style={{ display: "block", marginTop: 12 }}>Sign out of this account</Button>}
     </div>}
-    {token && <form onSubmit={submit}>
+    {token && checkingAccount && <p>Checking the signed-in account…</p>}
+    {token && !checkingAccount && !signedInEmail && <form onSubmit={submit}>
       {mode === "create_account" && <><label htmlFor="invite-name">Full name</label><input id="invite-name" value={name} onChange={(event) => setName(event.target.value)} required maxLength={120} /></>}
       <label htmlFor="invite-email">Email</label><input id="invite-email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
       <label htmlFor="invite-password">Password</label><input id="invite-password" type="password" autoComplete={mode === "create_account" ? "new-password" : "current-password"} minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} required />
       <Button type="submit" variant="primary" size="md" disabled={busy || !isSupabaseConfigured()} style={{ width: "100%", marginTop: 20 }}>{busy ? "Please wait…" : mode === "create_account" ? "Create account and join" : "Sign in and join"}</Button>
     </form>}
-    {token && <button className="switch" type="button" onClick={() => { setMode(mode === "sign_in" ? "create_account" : "sign_in"); setMessage(""); }}>{mode === "sign_in" ? "Need an account? Create one" : "Already have an account? Sign in"}</button>}
+    {token && !checkingAccount && !signedInEmail && <button className="switch" type="button" onClick={() => { setMode(mode === "sign_in" ? "create_account" : "sign_in"); setMessage(""); }}>{mode === "sign_in" ? "Need an account? Create one" : "Already have an account? Sign in"}</button>}
   </div></Page>;
 }

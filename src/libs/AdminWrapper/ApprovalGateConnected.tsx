@@ -11,7 +11,12 @@ type Photo = { id: string; file_name: string; visibility_status: "pending_review
 type Material = { id: string; quantity: number; notes: string; material_issue_id: string | null;
   reconciled_movement_id: string | null; reconciled_issue_event_id: string | null;
   material_catalog: { name: string; unit: string } | null };
-type Report = { id: string; project_id: string; report_date: string; status: string; client_visible: boolean; activities: string; challenges: string; safety_observations: string; daily_report_photos: Photo[]; daily_report_materials?: Material[] };
+type Workforce = { id: string; trade_name: string; activity_description: string; headcount: number };
+type Report = { id: string; project_id: string; report_date: string; status: string; client_visible: boolean; shared_at?: string | null;
+  activities: string; challenges: string; safety_observations: string; weather?: string; temperature_c?: number | null;
+  reported_phase?: string | null; reported_progress_percentage?: number | null; daily_report_workforce?: Workforce[];
+  daily_report_photos: Photo[]; daily_report_materials?: Material[] };
+const reportDate = (value: string) => new Date(`${value}T12:00:00`).toLocaleDateString("en-NG", { day: "numeric", month: "long", year: "numeric" });
 
 const ReportCard = styled(Card)`
   padding: 18px; margin-bottom: 14px; border: 1px solid var(--uc-line); background: #fffdf9;
@@ -28,6 +33,8 @@ const ReportCard = styled(Card)`
 export default function ApprovalGateConnected() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
+  const [historyReports, setHistoryReports] = useState<Report[]>([]);
+  const [view, setView] = useState<"queue" | "history">("queue");
   const [photoUrls, setPhotoUrls] = useState<Record<string, string>>({});
   const [comments, setComments] = useState<Record<string, string>>({});
   const [userName, setUserName] = useState("UrbanCode reviewer");
@@ -55,9 +62,13 @@ export default function ApprovalGateConnected() {
         if (!response.ok) throw new Error(result.error?.message || `Could not load reports for ${project.title}.`);
         return (result.data ?? []) as Report[];
       }));
-      const all = responses.flat().filter((report) => report.status === "pending_review" || (report.status === "approved" && !report.client_visible));
-      setReports(all);
-      const entries = await Promise.all(all.flatMap((report) => (report.daily_report_photos ?? []).map(async (photo) => {
+      const all = responses.flat();
+      const queue = all.filter((report) => report.status === "pending_review" || (report.status === "approved" && !report.client_visible));
+      const history = all.filter((report) => report.status === "approved" && report.client_visible)
+        .sort((a, b) => b.report_date.localeCompare(a.report_date));
+      setReports(queue);
+      setHistoryReports(history);
+      const entries = await Promise.all([...queue, ...history].flatMap((report) => (report.daily_report_photos ?? []).map(async (photo) => {
         const response = await fetch(`/api/daily-reports/${report.id}/photos/${photo.id}`, { cache: "no-store" });
         if (!response.ok) return [photo.id, ""] as const;
         const result = await response.json();
@@ -65,7 +76,7 @@ export default function ApprovalGateConnected() {
       })));
       setPhotoUrls(Object.fromEntries(entries));
       setMessage("");
-    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not load pending approvals."); setReports([]); }
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not load site reports."); setReports([]); setHistoryReports([]); }
     finally { setLoading(false); }
   };
 
@@ -98,6 +109,7 @@ export default function ApprovalGateConnected() {
       if (!response.ok) throw new Error(result.error?.message || "The report decision was not saved.");
       if (decision === "approved") await load();
       else setReports((current) => current.filter((item) => item.id !== report.id));
+      window.dispatchEvent(new Event("urbancode:approvals-changed"));
       setMessage(decision === "approved" ? "Report verified. Choose Share with client when its summary is ready." : "The report decision was recorded in the audit history.");
     } catch (error) { setMessage(error instanceof Error ? error.message : "The report decision failed."); }
     finally { setBusyId(""); }
@@ -111,6 +123,11 @@ export default function ApprovalGateConnected() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error?.message || "The report could not be shared.");
       setReports((current) => current.filter((item) => item.id !== report.id));
+      setHistoryReports((current) => [
+        { ...report, client_visible: true, shared_at: result.data?.shared_at || new Date().toISOString() },
+        ...current.filter((item) => item.id !== report.id),
+      ].sort((a, b) => b.report_date.localeCompare(a.report_date)));
+      window.dispatchEvent(new Event("urbancode:approvals-changed"));
       setMessage("The verified report is now visible to its client.");
     } catch (error) { setMessage(error instanceof Error ? error.message : "The report could not be shared."); }
     finally { setBusyId(""); }
@@ -118,11 +135,33 @@ export default function ApprovalGateConnected() {
 
   return <WorkspaceShell roleTitle={roleTitle} userName={userName} userSubtitle="Site report review" links={roleTitle==="project manager"?projectManagerNavLinks:adminNavLinks} badgeLabel="Curation & Quality Gate" headerTitle="Client Visibility Approval Gate" headerSubtitle="Review site reports and choose which photographs clients may see." actions={<Button type="button" variant="outline" size="sm" onClick={() => void load()} disabled={loading}>Refresh queue</Button>}>
     {message && <p role="status" style={{ padding: 12, marginBottom: 15, background: "#f5e8eb", color: "var(--uc-wine)", borderRadius: 6, fontSize: 12 }}>{message}</p>}
-    {loading && <p role="status">Loading pending site reports…</p>}
-    {!loading && reports.length === 0 && <Card style={{ padding: 20 }}><p>No site reports are awaiting review or sharing.</p></Card>}
-    {reports.map((report) => <ReportCard key={report.id}>
+    <nav aria-label="Site report views" style={{ display: "flex", gap: 8, marginBottom: 16 }}>
+      <Button type="button" variant={view === "queue" ? "primary" : "outline"} size="sm" aria-pressed={view === "queue"} onClick={() => setView("queue")}>Review queue ({reports.length})</Button>
+      <Button type="button" variant={view === "history" ? "primary" : "outline"} size="sm" aria-pressed={view === "history"} onClick={() => setView("history")}>Shared history ({historyReports.length})</Button>
+    </nav>
+    {loading && <p role="status">Loading site reports…</p>}
+    {!loading && view === "queue" && reports.length === 0 && <Card style={{ padding: 20 }}><p>No site reports are awaiting review or sharing. Shared reports are available in Shared history.</p></Card>}
+    {!loading && view === "history" && historyReports.length === 0 && <Card style={{ padding: 20 }}><p>No reports have been shared with clients yet.</p></Card>}
+    {view === "history" && historyReports.map((report) => <ReportCard key={report.id}>
+      <Pill tone="green">Approved · shared with client</Pill>
+      <h2>{projects.find((project) => project.id === report.project_id)?.title || "Project"} · {reportDate(report.report_date)}</h2>
+      {report.shared_at && <p>Shared {new Date(report.shared_at).toLocaleString("en-NG")}</p>}
+      {report.reported_phase && <p><strong>Construction phase:</strong> {report.reported_phase}</p>}
+      {report.reported_progress_percentage != null && <p><strong>Reported progress:</strong> {report.reported_progress_percentage}%</p>}
+      <p>{report.activities}</p>
+      {report.challenges && <p><strong>Challenges / delays:</strong> {report.challenges}</p>}
+      {report.safety_observations && <p><strong>Safety &amp; quality:</strong> {report.safety_observations}</p>}
+      {(report.weather || report.temperature_c != null) && <p><strong>Weather:</strong> {[report.weather, report.temperature_c != null ? `${report.temperature_c}°C` : ""].filter(Boolean).join(" · ")}</p>}
+      {Boolean(report.daily_report_workforce?.length) && <section aria-label="Reported workforce" style={{ marginTop: 12 }}><strong>Workforce</strong><ul>{report.daily_report_workforce!.map((entry) => <li key={entry.id}>{entry.trade_name}: {entry.headcount}{entry.activity_description ? ` · ${entry.activity_description}` : ""}</li>)}</ul></section>}
+      {Boolean(report.daily_report_materials?.length) && <section aria-label="Reported material consumption" style={{ marginTop: 12 }}><strong>Materials used</strong><ul>{report.daily_report_materials!.map((entry) => <li key={entry.id}>{entry.material_catalog?.name || "Material"} · {Number(entry.quantity).toLocaleString("en-NG")} {entry.material_catalog?.unit || "units"}{entry.notes ? ` — ${entry.notes}` : ""}</li>)}</ul></section>}
+      {(report.daily_report_photos ?? []).length > 0 && <div className="photos">{report.daily_report_photos.map((photo) => <div className="photo" key={photo.id}>
+        {photoUrls[photo.id] ? <img src={photoUrls[photo.id]} alt={photo.file_name} /> : <div style={{ height: 130, display: "grid", placeItems: "center", fontSize: 11 }}>Photo unavailable in storage</div>}
+        <div className="photo-body"><strong>{photo.file_name}</strong><p>{photo.visibility_status.replaceAll("_", " ")}</p></div>
+      </div>)}</div>}
+    </ReportCard>)}
+    {view === "queue" && reports.map((report) => <ReportCard key={report.id}>
       <Pill tone={report.status === "approved" ? "green" : "amber"}>{report.status === "approved" ? "Verified · awaiting client sharing" : "Pending review"}</Pill>
-      <h2>{projects.find((project) => project.id === report.project_id)?.title || "Project"} · {new Date(`${report.report_date}T12:00:00`).toLocaleDateString("en-NG")}</h2>
+      <h2>{projects.find((project) => project.id === report.project_id)?.title || "Project"} · {reportDate(report.report_date)}</h2>
       <p>{report.activities}</p>
       {report.challenges && <p><strong>Challenges:</strong> {report.challenges}</p>}
       {report.safety_observations && <p><strong>Safety:</strong> {report.safety_observations}</p>}

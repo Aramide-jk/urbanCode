@@ -104,11 +104,13 @@ export function mapDatabaseError(error: { code?: string; message?: string }) {
     case "23505":
     case "40001":
     case "55000":
-      return apiError(409, "CONFLICT", "This record changed or already exists. Reload the latest data and resolve the conflict.");
+      return apiError(409, "CONFLICT", error.message || "This record changed or already exists. Reload the latest data and resolve the conflict.");
+    case "PGRST200":
+    case "PGRST201":
     case "PGRST202":
     case "42883":
       return apiError(503, "BACKEND_NOT_READY", "The UrbanCode database is not fully configured yet. Contact an administrator.");
     default:
-      return apiError(500, "DATABASE_REQUEST_FAILED", "UrbanCode could not save this record. Please try again.");
+      return apiError(500, "DATABASE_REQUEST_FAILED", "UrbanCode could not complete this request. Please try again.");
   }
 }

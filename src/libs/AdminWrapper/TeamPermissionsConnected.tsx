@@ -9,10 +9,10 @@ import { adminNavLinks } from "./Overview";
 type Role = "super_admin" | "project_manager" | "site_manager" | "site_engineer" | "storekeeper" | "architect" | "structural_engineer" | "quantity_surveyor" | "procurement_officer" | "accountant" | "client" | "consultant";
 type Responsibility = "procurement" | "accounting" | "storekeeping" | "site_reporting";
 type Project = { id: string; title: string; location: string };
-type Member = { id: string; user_id: string; role: Role; status: string; profile: { full_name: string; phone: string | null } | null;
+type Member = { id: string; user_id: string; email: string | null; role: Role; status: string; profile: { full_name: string; phone: string | null } | null;
   projects: { project_id: string; access_kind: string }[]; responsibilities: { project_id: string; responsibility: Responsibility }[] };
-type Invitation = { id: string; email: string; role: Role; project_ids: string[]; expires_at: string; accepted_at: string | null; revoked_at: string | null };
-type TeamData = { members: Member[]; invitations: Invitation[] };
+type Invitation = { id: string; email: string; role: Role; project_ids: string[]; expires_at: string; accepted_at: string | null; accepted_by: string | null; revoked_at: string | null };
+type TeamData = { members: Member[]; invitations: Invitation[]; removalReady: boolean };
 
 const roles: Role[] = ["super_admin", "project_manager", "site_manager", "site_engineer", "storekeeper", "architect", "structural_engineer", "quantity_surveyor", "procurement_officer", "accountant", "client", "consultant"];
 const responsibilities: Responsibility[] = ["procurement", "accounting", "storekeeping", "site_reporting"];
@@ -32,7 +32,7 @@ const Layout = styled.div`
 `;
 
 export default function TeamPermissionsConnected() {
-  const [team, setTeam] = useState<TeamData>({ members: [], invitations: [] });
+  const [team, setTeam] = useState<TeamData>({ members: [], invitations: [], removalReady: true });
   const [projects, setProjects] = useState<Project[]>([]);
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<Role>("site_engineer");
@@ -89,6 +89,16 @@ export default function TeamPermissionsConnected() {
     catch (error) { setMessage(error instanceof Error ? error.message : "Could not revoke the invitation."); }
     finally { setBusy(false); }
   };
+  const removeMember = async (member: Member) => {
+    if (!window.confirm(`Remove ${member.profile?.full_name || member.email || "this team member"} from the team? Their access will remain blocked and they will disappear from this roster. Historical records will be kept.`)) return;
+    setBusy(true); setMessage("");
+    try {
+      await post({ action: "remove_member", membershipId: member.id });
+      if (editing?.id === member.id) setEditing(null);
+      await load(); setMessage("Team member removed from the roster.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not remove the team member."); }
+    finally { setBusy(false); }
+  };
   const saveAccess = async (event: React.FormEvent) => {
     event.preventDefault(); if (!editing) return;
     setBusy(true); setMessage("");
@@ -117,6 +127,7 @@ export default function TeamPermissionsConnected() {
     badgeLabel="Access Control" headerTitle="Team & Permissions" headerSubtitle="Invite people, assign roles and projects, and suspend access when needed."
     actions={<Button type="button" variant="outline" size="sm" onClick={() => void load()} disabled={loading}>Refresh</Button>}>
     {message && <p role="status" style={{ padding: 12, background: "#f5e8eb", borderRadius: 5, marginBottom: 16 }}>{message}</p>}
+    {!loading && !team.removalReady && <p role="status" style={{ padding: 12, background: "#fff4de", borderRadius: 5, marginBottom: 16 }}>Team removal is not available yet. Run database migration 202612110031_remove_team_member.sql, then refresh this page.</p>}
     {inviteLink && <Card style={{ marginBottom: 20 }}><strong style={{ color: "var(--uc-navy)" }}>Invitation link</strong><p style={{ overflowWrap: "anywhere" }}>{inviteLink}</p>
       <Button type="button" variant="primary" size="sm" onClick={() => void navigator.clipboard.writeText(inviteLink)}>Copy link</Button></Card>}
     <Layout>
@@ -128,17 +139,17 @@ export default function TeamPermissionsConnected() {
         </form></Card>
       <div>
         <Card className="section"><h2>Current team</h2>{loading && <p>Loading team…</p>}{!loading && team.members.length === 0 && <p>No members found.</p>}
-          {team.members.map((member) => <div className="row" key={member.id}><div><strong>{member.profile?.full_name || "Unnamed team member"}</strong><small>{label(member.role)} · {label(member.status)} · {member.projects.length} project{member.projects.length === 1 ? "" : "s"}</small></div>
-            <Button type="button" variant="outline" size="sm" onClick={() => {
+          {team.members.map((member) => <div className="row" key={member.id}><div><strong>{member.profile?.full_name || member.email || "Unnamed team member"}</strong>{member.email && member.profile?.full_name && <small>{member.email}</small>}<small>{label(member.role)} · {label(member.status)} · {member.projects.length} project{member.projects.length === 1 ? "" : "s"}</small></div>
+            <div className="actions"><Button type="button" variant="outline" size="sm" onClick={() => {
               setEditing(member); setEditRole(member.role); setEditStatus(member.status === "suspended" ? "suspended" : "active");
               setEditProjects(member.projects.map((project) => project.project_id));
               const firstProject = member.projects.find((project) => project.access_kind === "employee")?.project_id || "";
               setResponsibilityProjectId(firstProject);
               const current = member.responsibilities.filter((item) => item.project_id === firstProject).map((item) => item.responsibility);
               setEditResponsibilities(current); setExpectedResponsibilities(current);
-            }}>Edit access</Button></div>)}
+            }}>Edit access</Button>{member.status === "suspended" && team.removalReady && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void removeMember(member)}>Remove from team</Button>}</div></div>)}
         </Card>
-        {editing && <Card className="section"><h2>Edit access</h2><p>{editing.profile?.full_name || "Team member"}</p>
+        {editing && <Card className="section"><h2>Edit access</h2><p>{editing.profile?.full_name || editing.email || "Team member"}</p>
           <form onSubmit={saveAccess}><label htmlFor="edit-role">Role</label><select id="edit-role" value={editRole} onChange={(event) => setEditRole(event.target.value as Role)}>{roles.map((item) => <option key={item} value={item}>{label(item)}</option>)}</select>
             <label htmlFor="edit-status">Status</label><select id="edit-status" value={editStatus} onChange={(event) => setEditStatus(event.target.value as "active" | "suspended")}><option value="active">Active</option><option value="suspended">Suspended</option></select>
             <label>Projects</label>{projectPicker(editProjects, setEditProjects)}<div className="actions"><Button type="submit" variant="primary" size="sm" disabled={busy}>Save access</Button><Button type="button" variant="outline" size="sm" onClick={() => setEditing(null)}>Cancel</Button></div></form>
@@ -163,6 +174,9 @@ export default function TeamPermissionsConnected() {
         </Card>}
         <Card><h2>Pending invitations</h2>{team.invitations.filter((item) => !item.accepted_at && !item.revoked_at && new Date(item.expires_at) > new Date()).length === 0 && <p>No pending invitations.</p>}
           {team.invitations.filter((item) => !item.accepted_at && !item.revoked_at && new Date(item.expires_at) > new Date()).map((item) => <div className="row" key={item.id}><div><strong>{item.email}</strong><small>{label(item.role)} · expires {new Date(item.expires_at).toLocaleDateString("en-NG")}</small></div><Button type="button" variant="outline" size="sm" onClick={() => void revoke(item.id)} disabled={busy}>Revoke</Button></div>)}
+        </Card>
+        <Card style={{ marginTop: 20 }}><h2>Accepted invitations</h2>{!team.invitations.some((item) => item.accepted_at) && <p>No accepted invitations yet.</p>}
+          {team.invitations.filter((item) => item.accepted_at).map((item) => <div className="row" key={item.id}><div><strong>{item.email}</strong><small>{label(item.role)} · accepted {new Date(item.accepted_at!).toLocaleDateString("en-NG")}</small></div></div>)}
         </Card>
       </div>
     </Layout>

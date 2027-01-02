@@ -56,6 +56,23 @@ export async function middleware(request: NextRequest) {
       hasAccess = !error && Boolean(data?.length);
     }
   }
+  // Secondary roles only open the operations workspace for the project named
+  // in the URL. API and database checks still enforce each project action.
+  if (!hasAccess && !membershipError && request.nextUrl.pathname.startsWith("/ops")) {
+    const projectId = request.nextUrl.searchParams.get("projectId");
+    const employeeIds = (memberships ?? [])
+      .filter((membership) => !["client", "consultant"].includes(membership.role))
+      .map((membership) => membership.id);
+    if (projectId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(projectId) && employeeIds.length) {
+      const { data, error } = await supabase.from("project_member_roles")
+        .select("project_id")
+        .eq("project_id", projectId)
+        .in("membership_id", employeeIds)
+        .in("role", allowedRoles)
+        .limit(1);
+      hasAccess = !error && Boolean(data?.length);
+    }
+  }
   if (!hasAccess) return redirectToLogin(request, "forbidden", response);
 
   return response;

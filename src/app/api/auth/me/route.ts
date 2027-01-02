@@ -45,11 +45,22 @@ export async function GET() {
       return errorResponse(403, "NO_ACTIVE_MEMBERSHIP", "Your account is not linked to an active UrbanCode team or project. Contact an administrator.");
     }
 
+    const membershipIds = membershipResult.data.map((membership) => membership.id);
+    const projectRolesResult = await supabase.from("project_member_roles")
+      .select("membership_id, project_id, role")
+      .in("membership_id", membershipIds);
+    if (projectRolesResult.error && !["42P01", "PGRST205"].includes(projectRolesResult.error.code)) {
+      return errorResponse(500, "PROJECT_ROLE_LOOKUP_FAILED", "We could not load your project roles. Please try again.");
+    }
+
     const memberships = membershipResult.data.map((membership) => ({
       id: membership.id,
       organizationId: membership.organization_id,
       role: membership.role,
       home: getRoleHome(membership.role),
+      projectRoles: (projectRolesResult.data ?? [])
+        .filter((grant) => grant.membership_id === membership.id)
+        .map((grant) => ({ projectId: grant.project_id, role: grant.role })),
     }));
 
     return NextResponse.json(

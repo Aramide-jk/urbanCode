@@ -33,6 +33,7 @@ export default function ProjectsConnected(){
   const [loading,setLoading]=useState(true);
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState("");
+  const [projectLoadError,setProjectLoadError]=useState("");
   const [title,setTitle]=useState("");
   const [projectType,setProjectType]=useState<typeof types[number]>("design_and_build");
   const [clientId,setClientId]=useState("");
@@ -51,15 +52,22 @@ export default function ProjectsConnected(){
   const [timelineProjectId,setTimelineProjectId]=useState("");
   const load=useCallback(async()=>{
     setLoading(true);
+    setProjectLoadError("");
     try{
-      const [projectsResponse,clientsResponse,meResponse,enquiriesResponse]=await Promise.all([fetch("/api/projects",{cache:"no-store"}),fetch("/api/clients",{cache:"no-store"}),fetch("/api/auth/me",{cache:"no-store"}),fetch("/api/inquiries?source=public",{cache:"no-store"})]);
-      const [projectsResult,clientsResult,meResult,enquiriesResult]=await Promise.all([projectsResponse.json(),clientsResponse.json(),meResponse.json(),enquiriesResponse.json()]);
-      if(!projectsResponse.ok||!clientsResponse.ok||!meResponse.ok)throw new Error(projectsResult.error?.message||clientsResult.error?.message||meResult.error?.message||"Could not load projects.");
-      setProjects(projectsResult.data||[]);setClients((clientsResult.data||[]).filter((client:Client)=>!client.archived_at));
-      if(enquiriesResponse.ok)setPublicEnquiries(enquiriesResult.data||[]);
-      setRole(meResult.data?.memberships?.[0]?.role||"project_manager");
-    }catch(error){setMessage(error instanceof Error?error.message:"Could not load projects.")}
+      const projectsResponse=await fetch("/api/projects",{cache:"no-store"});
+      const projectsResult=await projectsResponse.json();
+      if(!projectsResponse.ok)throw new Error(projectsResult.error?.message||"Could not load projects.");
+      setProjects(projectsResult.data||[]);
+    }catch(error){setProjectLoadError(error instanceof Error?error.message:"Could not load projects.")}
     finally{setLoading(false)}
+    const [clientsResult,meResult,enquiriesResult]=await Promise.allSettled([
+      fetch("/api/clients",{cache:"no-store"}).then(async response=>({ok:response.ok,body:await response.json()})),
+      fetch("/api/auth/me",{cache:"no-store"}).then(async response=>({ok:response.ok,body:await response.json()})),
+      fetch("/api/inquiries?source=public",{cache:"no-store"}).then(async response=>({ok:response.ok,body:await response.json()})),
+    ]);
+    if(clientsResult.status==="fulfilled"&&clientsResult.value.ok)setClients((clientsResult.value.body.data||[]).filter((client:Client)=>!client.archived_at));
+    if(meResult.status==="fulfilled"&&meResult.value.ok)setRole(meResult.value.body.data?.memberships?.[0]?.role||"project_manager");
+    if(enquiriesResult.status==="fulfilled"&&enquiriesResult.value.ok)setPublicEnquiries(enquiriesResult.value.body.data||[]);
   },[]);
   useEffect(()=>{void load()},[load]);
   const createClient=async(event:React.FormEvent)=>{
@@ -112,8 +120,9 @@ export default function ProjectsConnected(){
           <label htmlFor="project-target">Target completion (optional)</label><input id="project-target" type="date" value={targetCompletion} onChange={e=>setTargetCompletion(e.target.value)}/>
           <p className="muted">A unique contract reference is generated automatically.</p><Button type="submit" variant="primary" disabled={busy}>{busy?"Creating…":"Create project"}</Button>
         </form></Card>
-      <Card><h2>Project registry</h2><p>{loading?"Loading projects…":`${projects.length} registered projects`}</p>
-        {!loading&&projects.length===0&&<p>No projects registered yet.</p>}
+      <Card><h2>Project registry</h2><p>{loading?"Loading projects…":projectLoadError?"Projects could not be loaded":`${projects.length} registered projects`}</p>
+        {projectLoadError&&<p role="alert">Could not load projects: {projectLoadError} <Button type="button" variant="outline" size="sm" onClick={()=>void load()}>Retry</Button></p>}
+        {!loading&&!projectLoadError&&projects.length===0&&<p>No projects registered yet.</p>}
         {projects.map(project=><div className="row" key={project.id}><div><strong>{project.title}</strong><small>{project.contract_ref} · {project.location} · {label(project.project_type||"Unclassified")}</small><small>{project.client_id ? `Client: ${clients.find(client=>client.id===project.client_id)?.name||"Registered client"} · `:""}{project.category} · {label(project.status)} · {project.completion_percentage||0}% verified progress</small></div><Button type="button" variant="outline" size="sm" onClick={()=>setTimelineProjectId(project.id)} aria-label={`Manage ${project.title} timeline`}>Timeline</Button></div>)}
       </Card>
       <Card style={{ gridColumn: "1 / -1" }}>

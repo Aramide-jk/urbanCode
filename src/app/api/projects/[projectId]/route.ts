@@ -33,9 +33,12 @@ export async function GET(request: Request, { params }: Context) {
   const view = new URL(request.url).searchParams.get("view");
   if (view === "documents") {
     const { data, error } = await auth.context.supabase.from("project_documents")
-      .select("id, project_id, title, document_type, created_at, document_revisions(id, revision_number, revision_note, file_name, content_type, file_size, status, client_visible, shared_at, uploaded_at, reviewed_at, created_at, uploaded_by, document_approval_events(id, decision, decision_source, actor_membership_id, external_party_name, external_party_kind, evidence_revision_id, comments, decided_at))")
+      .select("id, project_id, title, document_type, created_at, document_revisions(id, revision_number, revision_note, file_name, content_type, file_size, status, client_visible, shared_at, uploaded_at, reviewed_at, created_at, uploaded_by, document_approval_events!document_approval_events_revision_id_fkey(id, decision, decision_source, actor_membership_id, external_party_name, external_party_kind, evidence_revision_id, comments, decided_at))")
       .eq("project_id", projectId).order("created_at", { ascending: false });
-    if (error) return mapDatabaseError(error);
+    if (error) {
+      console.error("Project documents query failed", { code: error.code, message: error.message });
+      return mapDatabaseError(error);
+    }
     if (auth.context.membership.role === "client") return noStoreJson({ data: (data ?? []).map((document) => ({
       id: document.id, project_id: document.project_id, title: document.title, document_type: document.document_type,
       document_revisions: document.document_revisions.map((revision) => ({

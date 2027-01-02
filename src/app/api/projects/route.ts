@@ -25,9 +25,61 @@ const projectSchema = z.object({
   target_completion: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
 }).strict();
 
-export async function GET() {
+export async function GET(request: Request) {
   const auth = await getAuthenticatedContext();
   if ("response" in auth) return auth.response;
+
+  const url = new URL(request.url);
+  if (url.searchParams.get("view") === "role_projects") {
+    const supportedRoles = new Set(["project_manager", "site_manager", "site_engineer", "storekeeper", "architect", "structural_engineer", "quantity_surveyor", "procurement_officer", "accountant"]);
+    const requestedRoles = [...new Set((url.searchParams.get("roles") ?? "").split(",").filter(Boolean))];
+    if (!requestedRoles.length || requestedRoles.some((role) => !supportedRoles.has(role)))
+      return apiError(400, "INVALID_ROLES", "Choose supported project staff roles.");
+    if (["client", "consultant"].includes(auth.context.membership.role))
+      return apiError(403, "FORBIDDEN", "Project staff access is required.");
+    const db = auth.context.supabase;
+    const organizationId = auth.context.membership.organization_id;
+    if (auth.context.membership.role === "super_admin") {
+      const { data, error } = await db.from("projects")
+        .select("id,title,location,category,services_delivered,status")
+        .eq("organization_id", organizationId).is("archived_at", null).order("created_at", { ascending: false });
+      if (error) return mapDatabaseError(error);
+      return noStoreJson({ data: data ?? [] });
+    }
+    const [primaryAssignments, grants] = await Promise.all([
+      requestedRoles.includes(auth.context.membership.role)
+        ? db.from("project_members").select("project_id").eq("membership_id", auth.context.membership.id).eq("access_kind", "employee")
+        : Promise.resolve({ data: [], error: null }),
+      db.from("project_member_roles").select("project_id").eq("membership_id", auth.context.membership.id).in("role", requestedRoles),
+    ]);
+    if (primaryAssignments.error) return mapDatabaseError(primaryAssignments.error);
+    if (grants.error && !["42P01", "PGRST205"].includes(grants.error.code)) return mapDatabaseError(grants.error);
+    const ids = [...new Set([...(primaryAssignments.data ?? []), ...(grants.data ?? [])].map((row) => row.project_id))];
+    if (!ids.length) return noStoreJson({ data: [] });
+    const { data, error } = await db.from("projects")
+      .select("id,title,location,category,services_delivered,status")
+      .eq("organization_id", organizationId).is("archived_at", null).in("id", ids).order("created_at", { ascending: false });
+    if (error) return mapDatabaseError(error);
+    return noStoreJson({ data: data ?? [] });
+  }
+
+  if (url.searchParams.get("view") === "approval_count") {
+    if (auth.context.membership.role !== "super_admin") {
+      return apiError(403, "FORBIDDEN", "Only a Super Admin can view the approval count.");
+    }
+    const { data: projects, error: projectsError } = await auth.context.supabase.from("projects")
+      .select("id").eq("organization_id", auth.context.membership.organization_id).is("archived_at", null);
+    if (projectsError) return mapDatabaseError(projectsError);
+    const projectIds = (projects ?? []).map((project) => project.id);
+    if (!projectIds.length) return noStoreJson({ data: { count: 0 } });
+    const { count, error } = await auth.context.supabase.from("daily_reports")
+      .select("id", { count: "exact", head: true })
+      .eq("organization_id", auth.context.membership.organization_id)
+      .in("project_id", projectIds)
+      .or("status.eq.pending_review,and(status.eq.approved,client_visible.eq.false)");
+    if (error) return mapDatabaseError(error);
+    return noStoreJson({ data: { count: count ?? 0 } });
+  }
 
   if (auth.context.membership.role === "client") {
     const { data, error } = await auth.context.supabase.rpc("client_project_summaries");

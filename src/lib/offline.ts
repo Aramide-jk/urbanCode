@@ -21,6 +21,7 @@ export type OfflineReport = {
   syncStatus: "local_draft" | "pending_sync" | "syncing" | "synced" | "conflict" | "failed";
   submitAfterSync: boolean;
   serverReportId: string | null;
+  correctionOf?: string | null;
   serverUpdatedAt: string | null;
   serverMaterialsRevision?: number | null;
   serverPayload?: OfflineReportPayload | null;
@@ -245,10 +246,39 @@ async function runPendingSync(userId: string): Promise<SyncResult> {
           idempotencyKey: report.idempotencyKey,
           reportDate: report.reportDate,
           ...draftPayload,
+          correctionOf: report.correctionOf ?? null,
           expectedUpdatedAt: report.serverUpdatedAt,
         }) as { id: string; updated_at: string };
       current.serverReportId = saved.id;
       current.serverUpdatedAt = saved.updated_at;
+      // Do not report a successful sync (or submit the report) until the server
+      // confirms the fields and workforce that were kept in the device draft.
+      const reportCheckResponse = await fetch(`/api/projects/${report.projectId}/daily-reports?reportId=${encodeURIComponent(saved.id)}`, { cache: "no-store" });
+      const reportCheckResult = await reportCheckResponse.json().catch(() => ({}));
+      const persisted = reportCheckResult.data;
+      if (!reportCheckResponse.ok || !persisted || persisted.id !== saved.id) {
+        throw new Error(reportCheckResult.error?.message || "The server did not return the saved report for verification. Your device copy is retained.");
+      }
+      const expected = report.payload;
+      const sortWorkforce = (entries: Array<{ trade_name: string; activity_description: string; headcount: number }>) => entries.sort((a, b) =>
+        a.trade_name.toLocaleLowerCase().localeCompare(b.trade_name.toLocaleLowerCase()) || a.trade_name.localeCompare(b.trade_name));
+      const expectedWorkforce = sortWorkforce(expected.workforce.map((entry) => ({
+        trade_name: entry.tradeName.trim(), activity_description: entry.activityDescription || "", headcount: entry.headcount,
+      })));
+      const savedWorkforce = sortWorkforce(((persisted.daily_report_workforce || []) as Array<{ trade_name: string; activity_description: string; headcount: number }>).map((entry) => ({
+        trade_name: entry.trade_name, activity_description: entry.activity_description || "", headcount: Number(entry.headcount),
+      })));
+      const fieldsMatch = persisted.activities === expected.activities
+        && (persisted.challenges || "") === (expected.challenges || "")
+        && (persisted.safety_observations || "") === (expected.safetyObservations || "")
+        && (persisted.weather || "") === (expected.weather || "")
+        && (persisted.temperature_c == null ? null : Number(persisted.temperature_c)) === (expected.temperatureC ?? null)
+        && (persisted.reported_phase || null) === (expected.reportedPhase || null)
+        && (persisted.reported_progress_percentage == null ? null : Number(persisted.reported_progress_percentage)) === (expected.reportedProgressPercentage ?? null)
+        && JSON.stringify(savedWorkforce) === JSON.stringify(expectedWorkforce);
+      if (!fieldsMatch) {
+        throw new Error("The server copy does not match the report details on this device. The report was kept here and was not submitted; retry synchronization or ask an administrator to investigate.");
+      }
       const materialResult = current.serverMaterialsRevision != null && current.serverPayload && JSON.stringify(current.serverPayload) === JSON.stringify(report.payload)
         ? { revision: current.serverMaterialsRevision }
         : await sendJson(`/api/daily-reports/${saved.id}/materials`, {
@@ -256,20 +286,39 @@ async function runPendingSync(userId: string): Promise<SyncResult> {
         materials,
       }) as { revision: number };
       current.serverMaterialsRevision = materialResult.revision;
+      const materialsCheckResponse = await fetch(`/api/daily-reports/${saved.id}/materials`, { cache: "no-store" });
+      const materialsCheckResult = await materialsCheckResponse.json().catch(() => ({}));
+      const persistedMaterials = materialsCheckResult.data?.materials as Array<{ material_id: string; material_issue_id: string | null; quantity: number; notes: string }> | undefined;
+      const materialKey = (entries: Array<{ material_id: string; material_issue_id: string | null; quantity: number; notes: string }>) => entries
+        .map((entry) => ({ material_id: entry.material_id, material_issue_id: entry.material_issue_id ?? null, quantity: Number(entry.quantity), notes: entry.notes || "" }))
+        .sort((a, b) => a.material_id.localeCompare(b.material_id));
+      const expectedMaterials = materialKey(materials.map((entry) => ({
+        material_id: entry.materialId, material_issue_id: entry.issueId ?? null, quantity: entry.quantity, notes: entry.notes || "",
+      })));
+      if (!materialsCheckResponse.ok || !persistedMaterials || JSON.stringify(materialKey(persistedMaterials)) !== JSON.stringify(expectedMaterials)) {
+        throw new Error("The server copy does not match the material quantities on this device. The report was kept here and was not submitted; retry synchronization or ask an administrator to investigate.");
+      }
       current.serverPayload = report.payload;
       for (const photo of current.photos) {
-        if (photo.uploaded) continue;
-        const formData = new FormData();
-        formData.set("file", photo.blob, photo.name);
-        formData.set("photoId", photo.id);
-        const response = await fetch(`/api/projects/${report.projectId}/daily-reports/${saved.id}/photos`, { method: "POST", body: formData, cache: "no-store" });
-        const uploadResult = await response.json().catch(() => ({}));
-        if (!response.ok) {
-          const error = new Error(uploadResult.error?.message || "A site photo could not be uploaded.") as Error & { status?: number };
-          error.status = response.status;
-          throw error;
+        if (!photo.uploaded) {
+          const formData = new FormData();
+          formData.set("file", photo.blob, photo.name);
+          formData.set("photoId", photo.id);
+          const response = await fetch(`/api/projects/${report.projectId}/daily-reports/${saved.id}/photos`, { method: "POST", body: formData, cache: "no-store" });
+          const uploadResult = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            const error = new Error(uploadResult.error?.message || "A site photo could not be uploaded.") as Error & { status?: number };
+            error.status = response.status;
+            throw error;
+          }
+          photo.uploaded = true;
         }
-        photo.uploaded = true;
+        const photoCheck = await fetch(`/api/daily-reports/${saved.id}/photos/${photo.id}`, { cache: "no-store" });
+        const photoCheckResult = await photoCheck.json().catch(() => ({}));
+        if (!photoCheck.ok || !photoCheckResult.data?.url) {
+          photo.uploaded = false;
+          throw new Error(`The photo “${photo.name}” is not available in secure storage yet. The report remains on this device and was not submitted; retry synchronization while online.`);
+        }
       }
       const latest = await getOfflineReport(report.userId, report.projectId, report.reportDate);
       if (latest && latest.updatedAt !== report.updatedAt) {
@@ -297,6 +346,33 @@ async function runPendingSync(userId: string): Promise<SyncResult> {
         continue;
       }
       const status = (error as Error & { status?: number }).status;
+      if ((status === 409 || status === 412) && !current.serverReportId) {
+        try {
+          const response = await fetch(`/api/projects/${report.projectId}/daily-reports?reportDate=${encodeURIComponent(report.reportDate)}`, { cache: "no-store" });
+          const serverResult = await response.json().catch(() => ({}));
+          const server = serverResult.data;
+          if (response.ok && server?.status === "draft" && typeof server.idempotency_key === "string") {
+            const materialsResponse = await fetch(`/api/daily-reports/${server.id}/materials`, { cache: "no-store" });
+            const materialsResult = await materialsResponse.json().catch(() => ({}));
+            if (materialsResponse.ok) {
+              current.idempotencyKey = server.idempotency_key;
+              current.serverReportId = server.id;
+              current.serverUpdatedAt = server.updated_at;
+              current.serverMaterialsRevision = Number(materialsResult.data?.revision) || 0;
+              current.serverPayload = null;
+              current.syncStatus = "pending_sync";
+              current.lastError = null;
+              current.retryCount = 0;
+              current.nextRetryAt = 0;
+              await saveOfflineReport(current);
+              result.pending += 1;
+              continue;
+            }
+          }
+        } catch {
+          // Keep the original conflict state below when server recovery cannot be confirmed.
+        }
+      }
       current.lastError = error instanceof Error ? error.message : "Synchronization failed.";
       current.retryCount += 1;
       if (status === 409 || status === 412) {

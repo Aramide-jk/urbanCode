@@ -92,6 +92,10 @@ export default function StorekeeperInventory() {
   const [materialId, setMaterialId] = useState("");
   const [qty, setQty] = useState("");
   const [ref, setRef] = useState("");
+  const [newMaterialName, setNewMaterialName] = useState("");
+  const [newMaterialUnit, setNewMaterialUnit] = useState("");
+  const [newMaterialReorder, setNewMaterialReorder] = useState("0");
+  const [creatingMaterial, setCreatingMaterial] = useState(false);
   const project = projects.find((item) => item.id === projectId) ?? null;
 
   const loadProjectData = async (id: string) => {
@@ -191,6 +195,33 @@ export default function StorekeeperInventory() {
     } finally { setIsSaving(false); }
   };
 
+  const handleCreateMaterial = async () => {
+    const name = newMaterialName.trim();
+    const unit = newMaterialUnit.trim();
+    const reorderLevel = Number(newMaterialReorder);
+    if (!projectId || !name || !unit || !Number.isFinite(reorderLevel) || reorderLevel < 0) {
+      setLoadError("Enter a material name, unit, and valid reorder level.");
+      return;
+    }
+    setCreatingMaterial(true);
+    setLoadError("");
+    try {
+      const response = await fetch(`/api/projects/${projectId}`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "create_material", name, unit, reorderLevel }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error?.message || "Material could not be created.");
+      setNewMaterialName("");
+      setNewMaterialUnit("");
+      setNewMaterialReorder("0");
+      setMaterialId(result.data.id);
+      await loadProjectData(projectId);
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : "Material could not be created.");
+    } finally { setCreatingMaterial(false); }
+  };
+
   return (
     <WorkspaceShell
       roleTitle={roleTitle}
@@ -222,6 +253,17 @@ export default function StorekeeperInventory() {
           </div>
         ))}
       </StockCardGrid>
+
+      <Card style={{ marginBottom: 24 }}>
+        <h3 style={{ fontSize: 15, marginBottom: 6 }}>Add a material</h3>
+        <p style={{ color: "var(--uc-grey)", fontSize: 12 }}>Create the material name and unit, then record its opening quantity as a stock receipt below.</p>
+        <MovementFields>
+          <label style={{ fontSize: 11, fontWeight: 700 }}>Material name<input value={newMaterialName} onChange={(event) => setNewMaterialName(event.target.value)} maxLength={120} placeholder="e.g. 10 mm reinforcement bar" style={{ display: "block", width: "100%", marginTop: 5, padding: "9px 12px", border: "1px solid var(--uc-line)", borderRadius: 4 }} /></label>
+          <label style={{ fontSize: 11, fontWeight: 700 }}>Unit<input value={newMaterialUnit} onChange={(event) => setNewMaterialUnit(event.target.value)} maxLength={24} placeholder="e.g. pieces, bags, m³" style={{ display: "block", width: "100%", marginTop: 5, padding: "9px 12px", border: "1px solid var(--uc-line)", borderRadius: 4 }} /></label>
+          <label style={{ fontSize: 11, fontWeight: 700 }}>Low stock alert level<input type="number" min="0" step="0.001" value={newMaterialReorder} onChange={(event) => setNewMaterialReorder(event.target.value)} style={{ display: "block", width: "100%", marginTop: 5, padding: "9px 12px", border: "1px solid var(--uc-line)", borderRadius: 4 }} /></label>
+        </MovementFields>
+        <Button variant="primary" size="sm" style={{ marginTop: 14 }} onClick={handleCreateMaterial} disabled={creatingMaterial || isLoading || !projectId || !newMaterialName.trim() || !newMaterialUnit.trim()}>{creatingMaterial ? "Adding…" : "Add material name"}</Button>
+      </Card>
 
       {/* RECORD MOVEMENT FORM */}
       <Card style={{ marginBottom: "24px" }}>

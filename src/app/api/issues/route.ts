@@ -32,7 +32,12 @@ export async function GET(request: Request) {
     .eq("project_id", projectId).order("created_at", { ascending: false }).order("id", { ascending: false }).range(offset, offset + 99);
   if (issues.error) return mapDatabaseError(issues.error);
   const issueIds = (issues.data ?? []).map(issue => issue.id);
-  const canManage = ["super_admin", "project_manager", "site_manager"].includes(membership.role);
+  let canManage = ["super_admin", "project_manager", "site_manager"].includes(membership.role);
+  if (!canManage) {
+    const access = await supabase.rpc("has_project_role", { _project_id: projectId, _roles: ["site_manager"] });
+    if (access.error) return mapDatabaseError(access.error);
+    canManage = Boolean(access.data);
+  }
   const [photos, events, members] = await Promise.all([
     issueIds.length ? supabase.from("project_issue_photos").select("id,issue_id,storage_path,content_type,created_at")
       .in("issue_id", issueIds).order("created_at", { ascending: true }) : Promise.resolve({ data: [], error: null }),
@@ -53,8 +58,15 @@ export async function POST(request: Request) {
   const parsed = schema.safeParse(payload);
   if (!parsed.success) return apiError(400, "VALIDATION_ERROR", "Review the issue, project and action details.");
   const value = parsed.data;
-  if (["update", "correct"].includes(value.action) && !["super_admin", "project_manager", "site_manager"].includes(membership.role))
-    return apiError(403, "FORBIDDEN", "Only assigned project managers or site managers can update issues.");
+  if ((value.action === "update" || value.action === "correct") &&
+    !["super_admin", "project_manager", "site_manager"].includes(membership.role)) {
+    const issue = await supabase.from("project_issues").select("project_id").eq("id", value.issueId).maybeSingle();
+    if (issue.error) return mapDatabaseError(issue.error);
+    if (!issue.data) return apiError(404, "ISSUE_NOT_FOUND", "This issue was not found on an accessible project.");
+    const access = await supabase.rpc("has_project_role", { _project_id: issue.data.project_id, _roles: ["site_manager"] });
+    if (access.error) return mapDatabaseError(access.error);
+    if (!access.data) return apiError(403, "FORBIDDEN", "Only assigned project managers or site managers can update issues.");
+  }
   const result = value.action === "create"
     ? await supabase.rpc("create_project_issue", { _issue_id: value.issueId, _project_id: value.projectId,
         _daily_report_id: value.dailyReportId, _description: value.description, _urgency: value.urgency,

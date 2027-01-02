@@ -45,6 +45,15 @@ export async function POST(request:Request) {
   const publicPrefix=`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/portfolio-images/`;
   const publicPath=(value:string)=>value.startsWith(publicPrefix)?decodeURIComponent(value.slice(publicPrefix.length)):null;
   const retiredPaths=new Set<string>();
+  let previous:{hero_image:string|null;gallery_images:string[];pending_image_removals:string[]}|null=null;
+  if(p.id){
+    const {data,error}=await context.supabase.from("portfolio_projects")
+      .select("hero_image,gallery_images,pending_image_removals")
+      .eq("id",p.id).eq("organization_id",context.membership.organization_id).maybeSingle();
+    if(error)return mapDatabaseError(error);
+    if(!data)return apiError(404,"NOT_FOUND","Portfolio project not found.");
+    previous=data;
+  }
   if(p.id&&!p.isPublished){
     async function returnToDraft(value:string){
       const path=publicPath(value);if(!path)return value;
@@ -61,9 +70,19 @@ export async function POST(request:Request) {
   }
   const values={title:p.title,category:p.category,location:p.location,year:p.year,status_label:p.statusLabel,services_delivered:p.servicesDelivered,description:p.description,hero_image:hero,gallery_images:gallery,is_featured:p.isFeatured,is_published:p.isPublished};
   if (p.id) {
-    const {data,error}=await auth.context.supabase.from("portfolio_projects").update(values).eq("id",p.id).eq("organization_id",auth.context.membership.organization_id).select("*").single();
+    const newPublicPaths=new Set([hero,...gallery].filter((value):value is string=>Boolean(value)).map(publicPath).filter((value):value is string=>Boolean(value)));
+    for(const value of [previous?.hero_image,...(previous?.gallery_images||[])]){
+      const path=value?publicPath(value):null;
+      if(path&&!newPublicPaths.has(path))retiredPaths.add(path);
+    }
+    for(const path of previous?.pending_image_removals||[])retiredPaths.add(path);
+    const {data,error}=await auth.context.supabase.from("portfolio_projects").update({...values,pending_image_removals:[...retiredPaths]}).eq("id",p.id).eq("organization_id",auth.context.membership.organization_id).select("*").single();
     if(error) return mapDatabaseError(error);
-    if(retiredPaths.size){const {error:removeError}=await context.supabase.storage.from("portfolio-images").remove([...retiredPaths]);if(removeError)return apiError(503,"IMAGE_REMOVAL_FAILED","The project is unpublished, but an image could not be removed from public storage. Contact an administrator.");}
+    if(retiredPaths.size){
+      const {error:removeError}=await context.supabase.storage.from("portfolio-images").remove([...retiredPaths]);
+      if(removeError)return apiError(503,"IMAGE_REMOVAL_FAILED","The project was saved, but an old public image could not be removed. Retry saving to complete cleanup.");
+      await context.supabase.from("portfolio_projects").update({pending_image_removals:[]}).eq("id",p.id).eq("organization_id",context.membership.organization_id);
+    }
     return noStoreJson({data});
   }
   const slug=`${p.title.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")}-${crypto.randomUUID().slice(0,8)}`;

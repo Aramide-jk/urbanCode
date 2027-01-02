@@ -27,7 +27,7 @@ type ReportFields = {
 };
 type SelectedPhoto = { id: string; file: File; preview: string; uploaded: boolean };
 type ProjectRow = { id:string; title:string; location:string; category:string; services_delivered:string; status:string };
-type MemberRow = { id:string; membershipId:string|null; name:string; role:string; roleTitle:string };
+type MemberRow = { id:string; membershipId:string|null; name:string; role:string; roleTitle:string; projectRoles?:Array<{projectId:string;role:string}> };
 
 const emptyReport: ReportFields = {
   tasks: "", challenges: "", safety: "", weather: "", temperature: "", reportedPhase: "", reportedProgress: "",
@@ -152,16 +152,28 @@ const SubmitRow = styled.div`
 const Notice = styled.div<{ $error?:boolean }>`
   margin:0 2px 4px;padding:10px 12px;border-radius:6px;background:${p=>p.$error?"#fbebeb":"#e8f2eb"};color:${p=>p.$error?"#9c2424":"#275b3d"};font-size:11px;line-height:1.45;
 `;
+const SubmissionComplete = styled.section`
+  padding:22px 24px;border:1px solid #c8dfce;border-radius:9px;background:#f0f7f1;color:#275b3d;
+  h2{margin:0 0 8px;color:#173c29;font:24px/1.2 var(--font-serif)}
+  p{margin:0;color:#436b52;font-size:13px;line-height:1.6}
+  .date{margin-top:14px;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+  @media(max-width:600px){padding:18px 16px}
+`;
+const LoadingState = styled.div`
+  min-height:220px;display:grid;place-items:center;padding:24px;color:#637383;font-size:14px;text-align:center;
+`;
 
 export default function SiteDiaryRedesign() {
+  const [workspaceLoading,setWorkspaceLoading]=useState(true);
   const [employee,setEmployee]=useState<MemberRow|null>(null);
   const [projects,setProjects]=useState<ProjectRow[]>([]);
   const [projectId,setProjectId]=useState("");
   const project=projects.find((item)=>item.id===projectId)||null;
   const hasProjectAccess=Boolean(employee&&project&&uuidPattern.test(project.id));
-  const canEdit=hasProjectAccess&&["site_manager","site_engineer","project_manager","super_admin"].includes(employee!.role);
+  const effectiveRoles=new Set([employee?.role,...(employee?.projectRoles||[]).filter((grant)=>grant.projectId===projectId).map((grant)=>grant.role)]);
+  const canEdit=hasProjectAccess&&["site_manager","site_engineer","project_manager","super_admin"].some((role)=>effectiveRoles.has(role));
   const canManageInventory=hasProjectAccess&&["site_manager","project_manager","super_admin"].includes(employee!.role);
-  const canViewDrawings=hasProjectAccess&&["architect","structural_engineer","site_engineer","site_manager","project_manager","super_admin"].includes(employee!.role);
+  const canViewDrawings=hasProjectAccess&&["architect","structural_engineer","site_engineer","site_manager","project_manager","super_admin"].some((role)=>effectiveRoles.has(role));
   const canViewQs=hasProjectAccess&&["quantity_surveyor","project_manager","super_admin"].includes(employee!.role);
   const [reportDate,setReportDate]=useState(localDate);
   const [fields,setFields]=useState<ReportFields>(emptyReport);
@@ -175,6 +187,8 @@ export default function SiteDiaryRedesign() {
   const [fileFeedback,setFileFeedback]=useState("");
   const [dragging,setDragging]=useState(false);
   const [submitted,setSubmitted]=useState(false);
+  const [correctionNote,setCorrectionNote]=useState("");
+  const [loadedReportKey,setLoadedReportKey]=useState("");
   const [syncStatus,setSyncStatus]=useState<OfflineReport["syncStatus"]|null>(null);
   const [busy,setBusy]=useState(false);
   const fileInput=useRef<HTMLInputElement>(null);
@@ -185,6 +199,7 @@ export default function SiteDiaryRedesign() {
   const reportKey = employee && project ? `${employee.id}:${project.id}:${reportDate}` : "";
   const totalWorkers=useMemo(()=>Object.values(fields.workforce).reduce((sum,count)=>sum+count,0),[fields.workforce]);
   const dateLabel=readableDate(reportDate);
+  const diaryLoading=workspaceLoading||Boolean(reportKey&&loadedReportKey!==reportKey);
   const WeatherIcon=fields.weather.toLowerCase().includes("sun")?LuSun:fields.weather?LuCloudSun:LuCloud;
 
   useEffect(()=>{photoRef.current=selectedPhotos},[selectedPhotos]);
@@ -193,20 +208,24 @@ export default function SiteDiaryRedesign() {
     let active=true;
     (async()=>{
       try{
-        const [meResponse,projectsResponse]=await Promise.all([fetch("/api/auth/me",{cache:"no-store"}),fetch("/api/projects",{cache:"no-store"})]);
+        const [meResponse,projectsResponse]=await Promise.all([fetch("/api/auth/me",{cache:"no-store"}),fetch("/api/projects?view=role_projects&roles=project_manager,site_manager,site_engineer",{cache:"no-store"})]);
         const me=await meResponse.json();const projectResult=await projectsResponse.json();
         if(!meResponse.ok||!projectsResponse.ok)throw new Error(me.error?.message||projectResult.error?.message||"Could not load assigned projects.");
         if(!active)return;
         const membership=me.data.memberships?.[0];
         if(!membership)throw new Error("This account has no active UrbanCode membership.");
-        const person:MemberRow={id:me.data.id,membershipId:membership.id,name:me.data.fullName||"Site team member",role:membership.role,roleTitle:membership.role.replaceAll("_"," ")};
-        const assigned=(projectResult.data||[]) as ProjectRow[];
+        const person:MemberRow={id:me.data.id,membershipId:membership.id,name:me.data.fullName||"Site team member",role:membership.role,roleTitle:membership.role.replaceAll("_"," "),projectRoles:membership.projectRoles||[]};
+        const assigned=((projectResult.data||[]) as ProjectRow[]).filter((item)=>
+          ["site_manager","site_engineer","project_manager","super_admin"].includes(person.role)
+          || person.projectRoles?.some((grant)=>grant.projectId===item.id&&["site_manager","site_engineer"].includes(grant.role)));
         localStorage.setItem("urbancode_offline_user_id",person.id);
         localStorage.setItem("urbancode_offline_role",person.role);
         localStorage.setItem("urbancode_offline_membership_id",membership.id);
         await cacheAssignedProjects(person.id,assigned.map((item)=>({id:item.id,title:item.title,location:item.location,status:item.status})));
-        setEmployee(person);setProjects(assigned);setProjectId(assigned[0]?.id||"");
+        const requestedProjectId=new URLSearchParams(window.location.search).get("projectId");
+        setEmployee(person);setProjects(assigned);setProjectId(assigned.find((item)=>item.id===requestedProjectId)?.id||assigned[0]?.id||"");
         if(!assigned.length)showNotice("No project is assigned to this account yet.",true);
+        setWorkspaceLoading(false);
       }catch(error){
         if(!active)return;
         const userId=localStorage.getItem("urbancode_offline_user_id");
@@ -224,19 +243,65 @@ export default function SiteDiaryRedesign() {
           setProjectId(cached[0]?.id||"");
           showNotice("Working offline. Project details are from the last successful synchronization.");
         }else showNotice(error instanceof Error?error.message:"Could not load this workspace.",true);
+        setWorkspaceLoading(false);
       }
     })();
     return()=>{active=false};
   },[]);
   useEffect(()=>{
+    setLoadedReportKey("");
     setSelectedPhotos((current)=>{current.forEach((photo)=>URL.revokeObjectURL(photo.preview));return []});
     setNotice("");setIsError(false);
+    setCorrectionNote("");
     setMaterialEntries([]);
     if(!reportKey){setFields(emptyReport);setSubmitted(false);setSyncStatus(null);return}
     let active=true;
-    getOfflineReport(employee!.id,project!.id,reportDate).then((saved)=>{
+    getOfflineReport(employee!.id,project!.id,reportDate).then(async(saved)=>{
       if(!active)return;
-      if(!saved){setFields(emptyReport);setSubmitted(false);setSyncStatus(null);return}
+      if(saved?.syncStatus==="conflict"&&!saved.serverReportId&&navigator.onLine){
+        const response=await fetch(`/api/projects/${project!.id}/daily-reports?reportDate=${encodeURIComponent(reportDate)}`,{cache:"no-store"});
+        const result=await response.json().catch(()=>({}));
+        const server=result.data;
+        if(response.ok&&server?.status==="draft"&&server.idempotency_key){
+          const materialResponse=await fetch(`/api/daily-reports/${server.id}/materials`,{cache:"no-store"});
+          const materialResult=await materialResponse.json().catch(()=>({}));
+          if(materialResponse.ok){
+            saved={...saved,idempotencyKey:server.idempotency_key,serverReportId:server.id,serverUpdatedAt:server.updated_at,serverMaterialsRevision:Number(materialResult.data?.revision)||0,serverPayload:null,syncStatus:"pending_sync",lastError:null,retryCount:0,nextRetryAt:0,updatedAt:new Date().toISOString()};
+            await saveOfflineReport(saved);
+            showNotice("Reconnected this saved report to the existing server draft. Your device copy is being synchronized.");
+          }
+        }
+      }
+      if(!saved&&navigator.onLine){
+        const response=await fetch(`/api/projects/${project!.id}/daily-reports?reportDate=${encodeURIComponent(reportDate)}`,{cache:"no-store"});
+        const result=await response.json().catch(()=>({}));
+        if(!response.ok)throw new Error(result.error?.message||"Could not load the server report for this date.");
+        const server=result.data;
+        if(server){
+          const materialResponse=await fetch(`/api/daily-reports/${server.id}/materials`,{cache:"no-store"});
+          const materialResult=await materialResponse.json().catch(()=>({}));
+          if(!materialResponse.ok)throw new Error(materialResult.error?.message||"Could not load the report materials.");
+          const workforce=(server.daily_report_workforce||[]).map((item:{trade_name:string;activity_description:string;headcount:number})=>({tradeName:item.trade_name,activityDescription:item.activity_description,headcount:Number(item.headcount)||0}));
+          const materials=(materialResult.data?.materials||[]).map((item:{material_id:string;material_issue_id:string|null;quantity:number;notes:string})=>({materialId:item.material_id,issueId:item.material_issue_id,quantity:Number(item.quantity),notes:item.notes||""}));
+          const payload:OfflineReportPayload={activities:server.activities||"",challenges:server.challenges||"",safetyObservations:server.safety_observations||"",weather:server.weather||"",temperatureC:server.temperature_c==null?null:Number(server.temperature_c),reportedPhase:server.reported_phase||null,reportedProgressPercentage:server.reported_progress_percentage==null?null:Number(server.reported_progress_percentage),workforce,materials};
+          const restored:OfflineReport={localId:crypto.randomUUID(),userId:employee!.id,projectId:project!.id,reportDate,idempotencyKey:server.idempotency_key,payload,photos:[],syncStatus:"synced",submitAfterSync:server.status!=="draft",serverReportId:server.id,serverUpdatedAt:server.updated_at,serverMaterialsRevision:Number(materialResult.data?.revision)||0,serverPayload:payload,retryCount:0,nextRetryAt:0,lastError:null,updatedAt:new Date().toISOString()};
+          await saveOfflineReport(restored);
+          saved=restored;
+          if(server.status!=="draft")showNotice(`This report is already ${String(server.status).replaceAll("_"," ")} and is locked for editing.${server.daily_report_photos?.length?` ${server.daily_report_photos.length} saved photo${server.daily_report_photos.length===1?"":"s"} remain attached.`:""}`);
+          else if(server.daily_report_photos?.length)showNotice(`Restored the server draft. ${server.daily_report_photos.length} previously uploaded photo${server.daily_report_photos.length===1?"":"s"} remain attached.`);
+        }
+      }
+      if(saved&&navigator.onLine&&saved.serverReportId){
+        const response=await fetch(`/api/projects/${project!.id}/daily-reports?reportDate=${encodeURIComponent(reportDate)}`,{cache:"no-store"});
+        const result=await response.json().catch(()=>({}));
+        if(response.ok&&result.data?.id===saved.serverReportId&&result.data.status==="correction_requested"){
+          const note=String(result.data.latest_review?.comments||"").trim();
+          setCorrectionNote(note);
+          saved={...saved,submitAfterSync:false,syncStatus:"synced",serverUpdatedAt:result.data.updated_at,updatedAt:new Date().toISOString()};
+          await saveOfflineReport(saved);
+        }
+      }
+      if(!saved){setFields(emptyReport);setSubmitted(false);setSyncStatus(null);setLoadedReportKey(reportKey);return}
       const trades=saved.payload.workforce;
       setMaterialEntries(saved.payload.materials ?? []);
       const custom=trades.filter((trade)=>!tradeCards.some((card)=>card.title===trade.tradeName)).map((trade)=>({key:`custom-${trade.tradeName}`,title:trade.tradeName,activity:trade.activityDescription,icon:LuHardHat}));
@@ -244,7 +309,8 @@ export default function SiteDiaryRedesign() {
       setSelectedPhotos(saved.photos.map((photo)=>({id:photo.id,file:new File([photo.blob],photo.name,{type:photo.type}),preview:URL.createObjectURL(photo.blob),uploaded:photo.uploaded})));
       setSyncStatus(saved.syncStatus);setSubmitted(saved.submitAfterSync&&saved.syncStatus==="synced");
       if(saved.syncStatus!=="synced")showNotice(`Report ${saved.syncStatus.replaceAll("_"," ")}. ${saved.lastError||"It remains on this device until synchronized."}`,saved.syncStatus==="conflict");
-    }).catch(()=>showNotice("Offline draft storage is unavailable on this device.",true));
+      setLoadedReportKey(reportKey);
+    }).catch(()=>{showNotice("Offline draft storage is unavailable on this device.",true);setLoadedReportKey(reportKey)});
     return()=>{active=false};
   },[reportKey]);
   useEffect(()=>{
@@ -314,8 +380,9 @@ export default function SiteDiaryRedesign() {
         setSyncStatus(updated?.syncStatus||null);
         setSubmitted(Boolean(updated?.submitAfterSync&&updated.syncStatus==="synced"));
         if(result.conflicts)showNotice("A server conflict needs review. This device kept the unsynchronized report.",true);
-        else if(result.failed)showNotice("Synchronization failed. This device kept the report and will retry automatically.",true);
+        else if(result.failed)showNotice(`Synchronization failed. ${updated?.lastError||"Please try again."} This device kept the report and will retry automatically.`,true);
         else if(updated?.syncStatus==="synced")showNotice(submitAfterSync?"Report submitted for review. Client progress changes only after approval.":"Draft synchronized with the server.");
+        else if(updated?.syncStatus==="pending_sync")showNotice("Connected your saved report to the existing server draft. Synchronization will retry automatically.");
       }
     }catch(error){showNotice(error instanceof Error?error.message:"This device could not save the report.",true)}finally{setBusy(false)}
     return savedLocally;
@@ -360,10 +427,16 @@ export default function SiteDiaryRedesign() {
     {label:"Material Inventory",href:"/ops/inventory",allowed:canManageInventory},
     {label:"Architectural Drawings",href:"/ops/drawings",allowed:canViewDrawings},
     {label:"QS Valuations & BOQ",href:"/ops/qs-valuations",allowed:canViewQs},
-  ].filter((item)=>item.allowed).map((item)=>({label:item.label,href:item.href}));
+  ].filter((item)=>item.allowed).map((item)=>({label:item.label,href:projectId?`${item.href}?projectId=${encodeURIComponent(projectId)}`:item.href}));
 
-  return <WorkspaceShell roleTitle={employee?.roleTitle||"Site Engineer"} userName={employee?.name||"Site team member"} userSubtitle={project?.title||"No project assigned"} links={links} badgeLabel="Site Supervision" headerTitle="Daily Site Diary" headerSubtitle="Record today’s activities, workforce and site progress." actions={<><select aria-label="Assigned project" value={projectId} onChange={(event)=>setProjectId(event.target.value)} disabled={!projects.length} style={{padding:9,border:"1px solid #e3ded6",borderRadius:7,background:"#fffdf9"}}>{projects.map((item)=><option key={item.id} value={item.id}>{item.title}</option>)}</select><DateControl><LuCalendarDays/><input aria-label="Report date" type="date" value={reportDate} max={localDate()} onChange={(event)=>setReportDate(event.target.value)} disabled={!canEdit}/></DateControl></>}>
+  return <WorkspaceShell roleTitle={employee?.roleTitle||"Site Engineer"} userName={employee?.name||"Site team member"} userSubtitle={workspaceLoading?"Loading assigned project…":project?.title||"No project assigned"} links={links} badgeLabel="Site Supervision" headerTitle="Daily Site Diary" headerSubtitle="Record today’s activities, workforce and site progress." actions={<><select aria-label="Assigned project" value={projectId} onChange={(event)=>setProjectId(event.target.value)} disabled={!projects.length} style={{padding:9,border:"1px solid #e3ded6",borderRadius:7,background:"#fffdf9"}}>{projects.map((item)=><option key={item.id} value={item.id}>{item.title}</option>)}</select><DateControl><LuCalendarDays/><input aria-label="Report date" type="date" value={reportDate} max={localDate()} onChange={(event)=>setReportDate(event.target.value)} disabled={!canEdit}/></DateControl></>}>
     <Page>
+      {diaryLoading ? <LoadingState role="status" aria-live="polite">Loading your assigned project and report…</LoadingState> : !project ? <Notice $error role="status">No project is assigned to this account yet. Ask an administrator to assign a project before creating a site diary.</Notice> : submitted ? <SubmissionComplete role="status">
+        <h2>Daily report submitted</h2>
+        <p>Your report has been sent for review. It remains on record, and its progress will be shared with the client after approval.</p>
+        <p className="date">{project?.title || "Selected project"} · {dateLabel}</p>
+      </SubmissionComplete> : <>
+      {correctionNote&&<Notice $error role="alert"><strong>Correction requested by admin.</strong> {correctionNote} Update this report and submit it again.</Notice>}
       <ProjectBanner>
         <div className="segment"><LuBuilding2 className="icon"/><div className="segment-copy"><span className="label">Assigned project</span><strong>{hasProjectAccess?`${project!.title}, ${project!.location}`:"No assigned project"}</strong><span className="sub">{hasProjectAccess?`${project!.category} · ${project!.services_delivered}`:"Ask an administrator to assign a project to your account."}</span></div></div>
         <div className="segment"><LuCalendarDays className="icon"/><div className="segment-copy"><span className="label">Report date</span><strong>{dateLabel}</strong><span className="sub">Selected reporting day</span></div></div>
@@ -415,6 +488,7 @@ export default function SiteDiaryRedesign() {
       {submitted&&<Notice role="status">This report was submitted for review. Official progress updates only after verification.</Notice>}
       {notice&&<Notice $error={isError} role={isError?"alert":"status"}>{notice}</Notice>}
       <SubmitRow><div className="info"><LuInfo/><span>Your report will be submitted for executive review. Only approved updates will be visible to clients.</span></div><div className="actions"><Button type="button" variant="outline" size="md" onClick={saveDraft} disabled={!canEdit||submitted||busy}>Save draft</Button><Button type="button" variant="primary" size="md" icon={<LuArrowRight/>} onClick={submitReport} disabled={!canEdit||submitted||busy}>{busy?"Saving…":"Submit daily report"}</Button></div></SubmitRow>
+      </>}
     </Page>
   </WorkspaceShell>;
 }
